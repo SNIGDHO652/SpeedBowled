@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b302e">
+<meta name="description" content="Get SpeedBowled for Android and Windows. Measure cricket deliveries on your device without uploading your clips.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SpeedBowled · App downloads</title>
+<link rel="icon" href="ball.svg"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="./"><img src="ball.svg" width="35" height="35" alt="">SpeedBowled</a>
+  <nav><a href="#install">How to install</a><a href="https://github.com/SNIGDHO652/SpeedBowled">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+<section class="hero">
+  <div class="copy"><div class="eyebrow"><i></i> Offline cricket analysis</div>
+    <h1>Measure your<br><em>bowling speed.</em></h1>
+    <p>Record a delivery or open a clip. Track speed, acceleration and changes in direction, right on your device.</p>
+    <a class="button" href="#versions">Get SpeedBowled <span>↓</span></a>
+  </div>
+  <svg viewBox="0 0 500 415" class="pitch" aria-hidden="true">
+    <defs><pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" fill="none" stroke="#a2dcc5" opacity=".18"/></pattern></defs>
+    <rect width="500" height="415" fill="url(#grid)"/>
+    <g fill="none" stroke="#8ec8ad" opacity=".5">
+      <circle cx="257" cy="223" r="182"/><circle cx="257" cy="223" r="134" stroke-dasharray="4 7"/>
+      <path d="M-45 424 273 159h135l120 265M42 350h448M212 212h240M245 184h182M124 268v116M457 268v116"/>
+    </g>
+    <g stroke="#ccedd6" stroke-linecap="round" stroke-width="7"><path d="M327 181v-63m17 63v-63m17 63v-63m-35-5h15m6 0h15"/></g>
+    <path d="M-5 38Q112 27 270 282Q338 185 510 211" stroke="#ddff88" stroke-width="3.2" fill="none" stroke-dasharray="7 8"/>
+    <circle cx="270" cy="282" r="7" fill="#ddff88"/><ellipse cx="270" cy="282" rx="32" ry="11" stroke="#ddff88" fill="none"/>
+    <path d="m58 143 92 25m-54-47 55 17m-33-67 51 20" stroke="#85b7a6" stroke-width="2.7" stroke-linecap="round"/>
+    <image href="ball.svg" x="121" y="78" height="141" width="141" transform="rotate(-19 191 148)"/>
+    <g stroke="white" stroke-width="2" fill="none"><path d="M106 107V66h41m89 0h41v41m0 85v41h-41m-89 0h-41v-41"/></g>
+  </svg>
+</section>
+<section id="versions">
+  <div class="row"><div><div class="eyebrow">Android &amp; Windows</div><h2>App versions</h2></div><button id="reload" type="button">↻ &nbsp; Refresh</button></div>
+  <div id="list" aria-live="polite"><p>Checking for published builds…</p></div>
+  <noscript><a href="https://github.com/SNIGDHO652/SpeedBowled/releases">Browse releases on GitHub ↗</a></noscript>
+  <aside><strong>Before you update</strong><span>Updates or reinstalling may erase saved cameras and model weights. Export your cameras from the Cameras tab and keep your original ONNX file. Android test builds may require uninstalling the old version.</span></aside>
+</section>
+<section id="install">
+  <h2>How to install</h2>
+  <div class="columns"><article><b>01 &nbsp; / &nbsp; ANDROID</b><h3>Install the test APK</h3><p>On a 64-bit ARM phone running Android 7 or later, download the APK from the release. Open it and follow Android’s installer prompts. These are test builds outside the Play Store.</p></article>
+  <article><b>02 &nbsp; / &nbsp; WINDOWS</b><h3>Unzip the whole folder</h3><p>Extract the x64 ZIP into a new folder and run <code>speedbowled.exe</code> there. Keep its data and DLLs together. The portable build is unsigned. If prompted about missing runtime DLLs, install the <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft Visual C++ x64 runtime</a>.</p></article></div>
+  <details><summary>How do I save a camera?</summary><p>Tap Add camera. Photograph the ball at 1 metre and tap its center. Check the outline and save. You can also enter the focal length in pixels. Keep the lens, zoom and crop consistent.</p></details>
+  <details><summary>Does the app need internet?</summary><p>No. The app analyzes videos locally. You only need a connection to download releases. Speed estimates depend on visibility, calibration and the video timebase.</p></details>
+  <details><summary>Can I use my own model?</summary><p>Yes. Import a compatible ONNX refiner from the Model tab, then enable it for the session. The training guide in the native folder of the release source explains the tensor format.</p></details>
+</section>
+<footer><a href="https://github.com/SNIGDHO652/SpeedBowled/releases">All GitHub releases ↗</a><span>SpeedBowled</span></footer>
+</main></body></html>

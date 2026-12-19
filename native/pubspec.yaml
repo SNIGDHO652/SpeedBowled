@@ -1,0 +1,25 @@
+name: speedbowled
+description: Offline cricket ball tracking and camera calibration.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  dartcv4: 2.3.3
+  file_selector: ^1.0.4
+  path_provider: ^2.1.5
+  camera: ^0.12.2
+  camera_windows: ^0.3.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+hooks:
+  user_defines:
+    dartcv4:
+      parallel_jobs: 3
+      include_modules: [imgproc, imgcodecs, videoio, dnn, features2d, flann, calib3d]

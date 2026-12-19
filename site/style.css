@@ -1,0 +1,23 @@
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:28px}
+:root{--ink:#0b302e;--lime:#d8fa87;--line:#d4ded9;--body:#475f59}
+body{margin:0;color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;background:#f6f8f4}
+.wrap{width:min(1080px,92%);margin:auto}a{color:inherit;text-underline-offset:4px}button,a{touch-action:manipulation}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #fc735b;outline-offset:4px}
+.bar,.brand,nav,.row,.button,footer,.release,.downloads{display:flex;align-items:center}.bar,.row,footer,.release{justify-content:space-between}
+.bar{padding:25px 0}.brand{font-size:24px;font-weight:850;letter-spacing:-1.15px;gap:10px;text-decoration:none}nav{gap:26px;font-weight:650;font-size:15px}nav a{text-decoration:none}nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;background:var(--ink);border-radius:28px;color:white;overflow:hidden;align-items:center}
+.copy{padding:clamp(26px,4vw,58px) 0 clamp(26px,4vw,58px) clamp(26px,4vw,58px);z-index:1}.pitch{width:100%;display:block}
+.eyebrow,b,small{font-size:12px;font-weight:750;letter-spacing:1.8px;text-transform:uppercase;color:#00685b}.hero .eyebrow,em{color:var(--lime)}i{display:inline-block;height:8px;width:8px;background:var(--lime);border-radius:50%;margin-right:8px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,5.1vw,65px);letter-spacing:-.058em;line-height:1.02;margin:20px 0 16px}em{font-style:normal}
+p,aside{color:var(--body);line-height:1.6}p{font-size:16px}.hero p{color:#cee0d9;max-width:420px;line-height:1.52;font-size:17px}
+.button,.downloads a,button{padding:14px 21px;font-weight:700;font-size:15px;border-radius:12px;text-decoration:none;background:var(--ink);color:white;gap:16px;justify-content:center;min-height:46px;display:inline-flex;align-items:center}
+.button{background:var(--lime);margin-top:24px;color:var(--ink)}.button span{font-size:21px;line-height:1}button{background:none;border:1px solid #b2c4bb;cursor:pointer;color:var(--ink);padding:10px 17px}button:disabled{opacity:.55}
+.button:hover,.downloads a:hover,button:hover{background:#bde86a;color:var(--ink)}
+section+section{padding-top:48px}h2{font-size:clamp(31px,3.5vw,42px);letter-spacing:-.05em;margin-top:6px}#list{margin:22px 0 16px}
+.release,#list>p,.columns{border:1px solid var(--line);background:white;border-radius:20px}.release,#list>p{padding:26px;margin-top:12px;gap:18px;flex-wrap:wrap}
+.release:first-child{border:1px solid #90ab9d}.title{font-weight:800;letter-spacing:-.03em;font-size:22px}.release p{font-size:14px;margin-top:9px}
+small{background:#e1f5cb;padding:5px 9px;display:inline-block;border-radius:7px;font-size:10px;margin-bottom:10px}.downloads{gap:9px;flex-wrap:wrap}.downloads a+a{background:#e2eee9;color:var(--ink)}.downloads a:hover{background:#d8fa87}
+aside{display:flex;gap:20px;align-items:baseline;background:#ffeedf;border-radius:14px;padding:17px 22px;color:#643d25;font-size:14px}aside strong{white-space:nowrap}
+.columns{display:grid;grid-template-columns:1fr 1fr;margin:20px 0 27px}article{padding:27px}article+article{border-left:1px solid var(--line)}h3{font-size:21px;letter-spacing:-.035em;margin:10px 0 8px}
+details{border-bottom:1px solid var(--line);padding:19px 0}summary{font-weight:700;cursor:pointer}details p{max-width:710px;margin-top:15px}footer{font-size:14px;padding:32px 0 45px;color:var(--body)}
+@media(max-width:750px){.hero{grid-template-columns:1fr;position:relative}.copy{padding:30px 21px 28px}.pitch{position:absolute;width:180px;bottom:-28px;right:-38px}h1{font-size:clamp(34px,8.8vw,52px)}.hero p{max-width:88%;font-size:15px;margin-bottom:18px}.brand{font-size:20px;gap:6px}.brand img{width:29px;height:29px}nav a:first-child{display:none}.bar{padding:18px 0}.button,button{font-size:14px;gap:8px;padding:12px}.row{gap:8px}.release,#list>p,article{padding:19px}.downloads,.downloads a{flex:1;white-space:nowrap}.downloads a{padding:12px;font-size:14px}.columns{display:block}article+article{border-left:none;border-top:1px solid var(--line)}aside{display:grid;gap:5px}.eyebrow{font-size:10px}section+section{padding-top:32px}.title{font-size:20px}footer{font-size:13px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

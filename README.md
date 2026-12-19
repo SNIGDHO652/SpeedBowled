@@ -1,4 +1,14 @@
-# Speedbowled
+# SpeedBowled
+
+[Download for Android or Windows](https://speedbowled-downloads.onrender.com) · [Native app guide](native/README.md) · [Train an ONNX model](native/README.md#training) · [Releases](https://github.com/SNIGDHO652/SpeedBowled/releases)
+
+The [Flutter app](native/) measures cricket deliveries offline on Android ARM64 and Windows x64. It saves camera calibrations on the device. Record or open a clip, select a calibrated lens and inspect the speed, acceleration, direction changes and likely bounces.
+
+**Back up before updating.** Reinstalling can erase saved camera profiles and imported models. Use **Cameras → Export** and keep the original ONNX file. Android test APKs use a temporary signing key. Windows ZIPs are unsigned.
+
+The [Render site](site/) automatically lists complete tagged releases, newest first. See the [release instructions](native/README.md#releases) for building and publishing.
+
+## Original Flask web app
 
 Speedbowled is a Flask/OpenCV bowling-analysis web app.
 

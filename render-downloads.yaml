@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: speedbowled-downloads
+    runtime: static
+    branch: main
+    rootDir: site
+    buildCommand: test -f index.html
+    staticPublishPath: ./
+    autoDeployTrigger: commit
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
