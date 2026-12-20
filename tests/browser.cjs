@@ -11,6 +11,21 @@ async function smoke(browser, url) {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => d.accept());
     await page.route('https://api.github.com/**', (r) => r.fulfill({ json: [] }));
+    // Simulate two capture devices without requesting hardware access.
+    await page.addInitScript(() => {
+      const devices = ['front', 'rear'].map((deviceId) => ({
+        kind: 'videoinput',
+        deviceId,
+        label: deviceId,
+      }));
+      navigator.mediaDevices.enumerateDevices = async () => devices;
+      navigator.mediaDevices.getUserMedia = async ({ video }) => {
+        const deviceId = video.deviceId?.exact || video.deviceId?.ideal || 'front';
+        const stream = document.createElement('canvas').captureStream();
+        stream.getVideoTracks()[0].getSettings = () => ({ deviceId });
+        return stream;
+      };
+    });
     await page.goto(url);
     await page.click('.hero a[href="./lab/"]');
     await page.waitForSelector('#offline.ready', { timeout: 60000 });
@@ -20,12 +35,16 @@ async function smoke(browser, url) {
     const fitted = async () =>
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await fitted();
+    await click('record');
+    await page.selectOption('#devices', 'rear');
+    await page.waitForFunction(() => document.querySelector('#live').srcObject
+      ?.getVideoTracks()[0].getSettings().deviceId === 'rear');
+    await click('closeRecorder');
     await click('add');
     await fill('cameraName', 'Rear 1×');
     await click('manual');
     await fill('focal', 1400);
-    await fill('width', 960);
-    await fill('height', 540);
+    assert.equal(await page.locator('#width, #height').count(), 0);
     await click('saveCamera');
     await click('edit');
     await fill('focal', 1450);
@@ -44,6 +63,10 @@ async function smoke(browser, url) {
     await page.reload();
     await page.waitForSelector('#offline.ready');
     assert.match(await page.innerText('#cameraDetails'), /1450\.00 px/);
+    await click('record');
+    await page.waitForSelector('#devices option', { state: 'attached' });
+    assert.equal(await page.inputValue('#devices'), 'rear');
+    await click('closeRecorder');
     await upload('videoFile', path.join(__dirname, '../site/lab/example.webm'));
     await page.waitForSelector('#clear');
     await page.click('#advanced summary');
@@ -51,6 +74,10 @@ async function smoke(browser, url) {
     await click('analyze');
     await page.waitForSelector('#results', { timeout: 90000 });
     assert.match(await page.innerText('#tracking'), /72 \/ 72 frames tracked · CPU/);
+    const boundBackup = await download('backup');
+    const saved = JSON.parse(require('node:fs').readFileSync(await boundBackup.path()));
+    assert.equal(saved.cameras[0].width, 960);
+    assert.equal(saved.cameras[0].height, 540);
     assert.equal(await page.locator('.metric').count(), 3);
     assert.equal(await page.locator('#events button').count(), 1);
     assert.match(await page.innerText('#events'), /0\.850 s/);

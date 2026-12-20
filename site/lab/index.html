@@ -61,13 +61,13 @@
           </li>
           <li>
             <b>Calibrate each lens.</b> Measure the ball diameter. Place its center 1 metre from the
-            lens, use the same resolution, orientation and crop, and save a reference. A still from
+            lens, use the same lens settings, and save a reference. A still from
             the same video mode is ideal.
           </li>
           <li>
             <b>Check the outline.</b> Tap the center of the ball. If the outline covers the
-            background, narrow the HSV tolerances. If it misses part of the ball, widen them. Select
-            the saved camera, trim to just one delivery and analyze.
+            background, narrow the HSV tolerances. If it misses part of the ball, widen them. The
+            selected camera stays active. Trim to just one delivery and analyze.
           </li>
           <li>
             <b>Inspect the path.</b> Sudden jumps, changes in radius or missing frames can distort
@@ -281,10 +281,7 @@
           <label
             >Focal length (px)<input type="number" id="focal" min="10" max="50000" step="any"
           /></label>
-          <div class="cols">
-            <label>Width (px)<input type="number" id="width" min="1" max="32000" /></label
-            ><label>Height (px)<input type="number" id="height" min="1" max="32000" /></label>
-          </div>
+          <p class="note">Use the focal length in pixels for your video. Frame dimensions are read automatically.</p>
           <div id="ballHSV" class="thirds"></div>
         </div>
         <h3>Color tolerance</h3>
@@ -304,7 +301,7 @@
       <video id="live" autoplay playsinline muted></video
       ><select id="devices" aria-label="Choose recording device"></select>
       <p>
-        Choose the lens matching your calibration. Recording is silent and stays in this session.
+        The recorder remembers your last camera. Recording is silent and stays in this session.
       </p>
       <button class="primary full" id="toggleRecord">Start recording</button>
     </dialog>

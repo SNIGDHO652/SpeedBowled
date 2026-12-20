@@ -16,8 +16,8 @@ OpenCV runs on the device. The app does not require a login, a Flask server or a
 ## Measure a delivery
 
 1. Choose **Add camera**. Name the profile for the physical lens, zoom and recording mode. Enter the measured ball diameter, initially 7.25 cm.
-2. Place the ball centre 1 metre from the camera. Take or import a picture, or import a reference video with the ball in its first frame. Use the same framing as the delivery. Tap the centre and check the ring. Adjust HSV tolerances and tap again if needed. **Enter pixels** also accepts a known pixel focal length and resolution.
-3. Save. **Analyze** remembers the chosen camera. Select another profile from its dropdown or use **Cameras** to edit, recalibrate or delete a profile. Selecting a profile applies its calibration. When recording, choose the corresponding physical camera separately.
+2. Place the ball centre 1 metre from the camera. Take or import a picture, or import a reference video with the ball in its first frame. Use the same framing as the delivery. Tap the centre and check the ring. Adjust HSV tolerances and tap again if needed. **Enter pixels** also accepts a known focal length in pixels. The app reads frame dimensions from the video.
+3. Save. **Analyze** remembers the chosen camera. Select another profile from its dropdown or use **Cameras** to edit, recalibrate or delete a profile. Selecting a profile applies its calibration. Calibration and recording share the last physical lens selected on this device. Use **Change lens** to switch.
 4. Record or open a real-time clip, set a time window and analyze it. A tripod, bright light, short exposure and constant-frame-rate H.264 MP4 are good starting points. For moving backgrounds try the slower SIFT option. Inspect plots by tapping, hovering or dragging over an interval. The speed summary excludes the 0.15 seconds on either side of a likely bounce.
 5. Keep important source clips separately. In-app captures are temporary. Imported originals stay in place. File limits are 1 GiB per video, 40 MiB per photo, 64 MiB per model and 1 MiB per backup.
 
@@ -25,7 +25,7 @@ OpenCV runs on the device. The app does not require a login, a Flask server or a
 
 The one-metre calculation follows [app.py](../app.py). After HSV sampling, masking, morphology and component selection, the measured radius in pixels is
 `r = 0.65 × enclosing_radius + 0.35 × sqrt(max(area, 1) / π) + 0.35`.
-The focal length in pixels is `2 × r × 1 metre / ball_diameter_metres`. The app scales it by the video-to-calibration width ratio for matching aspect ratios and rejects differences above 1%. Recalibrate after changes in zoom, lens, crop or digital stabilization.
+The focal length in pixels is `2 × r × 1 metre / ball_diameter_metres`. The video determines the aspect ratio. The app scales focal length by the ratio of the longer frame edges, assuming the same field of view along that edge. Manual profiles use the open video or the first video analyzed as their reference. Recalibrate after changes in zoom, lens, crop or digital stabilization.
 
 Colour, motion, shape and track continuity select ball candidates. SIFT can also estimate adjacent-frame motion. The native tracker has its own candidate scoring. Image position and apparent diameter give the 3D position. Finite differences estimate speed, acceleration and signed horizontal swing. Swing compares the current X/depth heading with the incoming one, ignoring vertical motion. Scrub the white ball path to see measured centers and radii. Bounce markers are estimates. Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS can substantially distort results. Validate against a known reference before relying on the readings.
 

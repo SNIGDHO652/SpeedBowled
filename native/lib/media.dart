@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart' as fs;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -58,11 +59,25 @@ Future<bool> exportCameras(String value) async {
   return true;
 }
 
-Future<Media?> capture(BuildContext context, bool movie) async {
+Future<CameraDescription?> chooseLens(
+  BuildContext context, {
+  bool reuse = false,
+}) async {
   final cams = await availableCameras();
   if (cams.isEmpty)
     throw const FormatException('No camera available. Import a file instead.');
+  final root = await getApplicationSupportDirectory();
+  final preference = File('${root.path}/capture-lens.txt');
+  if (reuse && await preference.exists()) {
+    final name = await preference.readAsString();
+    final previous = cams.where((item) => item.name == name).firstOrNull;
+    if (previous != null) return previous;
+  }
   if (!context.mounted) return null;
+  if (cams.length == 1) {
+    await preference.writeAsString(cams.first.name);
+    return cams.first;
+  }
   final camera = await showModalBottomSheet<CameraDescription>(
     context: context,
     showDragHandle: true,
@@ -86,6 +101,12 @@ Future<Media?> capture(BuildContext context, bool movie) async {
       ),
     ),
   );
+  if (camera != null) await preference.writeAsString(camera.name);
+  return camera;
+}
+
+Future<Media?> capture(BuildContext context, bool movie) async {
+  final camera = await chooseLens(context, reuse: true);
   if (!context.mounted || camera == null) return null;
   return Navigator.push<Media>(
     context,

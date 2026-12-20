@@ -157,11 +157,7 @@ function updateCameras() {
     'cameraDetails',
     c
       ? c.focalPx.toFixed(2) +
-          ' px · ' +
-          c.width +
-          ' × ' +
-          c.height +
-          ' · Ø ' +
+          ' px · Ø ' +
           c.diameterCm +
           ' cm'
       : 'Save one profile per lens, zoom and crop.',
@@ -284,8 +280,6 @@ function openEditor(c) {
   reference = measurement = null;
   $('cameraName').value = c?.name || '';
   $('diameter').value = c?.diameterCm || 7.25;
-  $('width').value = c?.width || video.videoWidth || 1920;
-  $('height').value = c?.height || video.videoHeight || 1080;
   $('focal').value = c?.focalPx || '';
   setValues('defaults', c?.tolerance || [10, 40, 40]);
   setValues('ballHSV', c?.hsv || [0, 220, 190]);
@@ -396,8 +390,6 @@ on('photo', async (e) => {
     ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
     ctx.stroke();
     $('focal').value = m.focalPx;
-    $('width').value = m.width;
-    $('height').value = m.height;
     setValues('ballHSV', m.hsv);
     text(
       'reading',
@@ -423,13 +415,16 @@ on(
     e.preventDefault();
     if (auto && !measurement)
       throw Error('Load a reference and tap the ball, or choose Enter pixels.');
+    const focalPx = $('focal').valueAsNumber;
+    const previous = measurement || (editing ? camera() : null);
+    const referenceSize = previous?.focalPx === focalPx ? previous : null;
     const p = profile({
       id: editing || crypto.randomUUID(),
       name: $('cameraName').value,
       diameterCm: $('diameter').valueAsNumber,
-      focalPx: $('focal').valueAsNumber,
-      width: $('width').valueAsNumber,
-      height: $('height').valueAsNumber,
+      focalPx,
+      width: referenceSize?.width ?? (clip ? video.videoWidth : null),
+      height: referenceSize?.height ?? (clip ? video.videoHeight : null),
       hsv: getValues('ballHSV'),
       tolerance: getValues('defaults'),
     });
@@ -565,8 +560,14 @@ on('analyze', async () => {
     end = $('to').valueAsNumber;
   if (!(start >= 0 && end > start && end <= clip.duration + 0.00001))
     throw Error('Choose an interval inside the video.');
+  const selected = camera();
+  if (selected.width === null) {
+    selected.width = video.videoWidth;
+    selected.height = video.videoHeight;
+    persist();
+  }
   const cam = {
-    ...camera(),
+    ...selected,
     hsv: hsvOverride || camera().hsv,
     tolerance: getValues('runTolerance'),
   };
@@ -668,12 +669,23 @@ function closeStream() {
   stream = null;
   $('live').srcObject = null;
 }
+const deviceKey = 'speedbowled.captureDevice';
+let preferredDevice;
+try {
+  preferredDevice = localStorage.getItem(deviceKey);
+} catch {
+  // Keep the choice in memory when browser storage is disabled.
+}
 async function startDevice(deviceId) {
   closeStream();
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
-        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' }),
+        ...(deviceId
+          ? { deviceId: { exact: deviceId } }
+          : preferredDevice
+            ? { deviceId: { ideal: preferredDevice } }
+            : { facingMode: 'environment' }),
         width: { ideal: 1920 },
         height: { ideal: 1080 },
         frameRate: { ideal: 60 },
@@ -686,6 +698,14 @@ async function startDevice(deviceId) {
     }
     $('live').srcObject = stream;
     const current = stream.getVideoTracks()[0].getSettings().deviceId;
+    if (current) {
+      preferredDevice = current;
+      try {
+        localStorage.setItem(deviceKey, current);
+      } catch {
+        // Session-only preference.
+      }
+    }
     const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(
       (d) => d.kind === 'videoinput',
     );

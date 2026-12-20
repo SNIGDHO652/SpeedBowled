@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 typedef ColorRule = ({List<int> hsv, List<double> tolerance});
 const warning =
@@ -8,7 +9,7 @@ const warning =
 class Profile {
   final String id, name;
   final double focal, diameter;
-  final int width, height;
+  final int? width, height;
   final ColorRule rule;
   const Profile(
     this.id,
@@ -53,28 +54,27 @@ class Profile {
             p.focal <= 50000 &&
             p.diameter >= 1 &&
             p.diameter <= 50) ||
-        p.width < 1 ||
-        p.height < 1 ||
-        p.width > 32000 ||
-        p.height > 32000 ||
+        (p.width == null) != (p.height == null) ||
+        (p.width != null && (p.width! < 1 || p.width! > 32000)) ||
+        (p.height != null && (p.height! < 1 || p.height! > 32000)) ||
         hsv.length != 3 ||
         hsv.any((x) => x < 0 || x > 255) ||
         hsv.first > 179 ||
         t.length != 3 ||
         t.any((x) => !x.isFinite || x < 0 || x > 100)) {
       throw const FormatException(
-        'Check the camera name, dimensions, diameter, focal length and color limits.',
+        'Check the camera name, diameter, focal length and color limits.',
       );
     }
     return p;
   }
   double forFrame(int w, int h) {
-    if (((w / h) / (width / height) - 1).abs() > .01) {
-      throw const FormatException(
-        'Aspect ratio differs from this profile. Recalibrate using a photo or video frame in the same orientation and crop.',
-      );
+    if (w <= 0 || h <= 0) {
+      throw const FormatException('The video has invalid frame dimensions.');
     }
-    return focal * w / width;
+    if (width == null) return focal;
+    // Rotation swaps the axes. Assume a fixed field of view on the long edge.
+    return focal * max(w, h) / max(width!, height!);
   }
 }
 

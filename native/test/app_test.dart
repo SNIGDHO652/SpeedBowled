@@ -43,7 +43,15 @@ void main() {
     c = c.save(edited);
     expect(c.list.length, 1);
     expect(c.active!.forFrame(640, 360), 728);
-    expect(() => p.forFrame(800, 600), throwsFormatException);
+    expect(p.forFrame(800, 600), 625);
+    expect(p.forFrame(720, 1280), 1000);
+    expect(() => p.forFrame(0, 600), throwsFormatException);
+    final manual = Profile.from({...p.toJson(), 'width': null, 'height': null});
+    expect(manual.forFrame(1920, 1080), 1000);
+    expect(
+      () => Profile.from({...p.toJson(), 'width': null}),
+      throwsFormatException,
+    );
     final backup = c.encode();
     await c.remove(p.id).write(file);
     expect((await Cameras.read(file)).active, isNull);
@@ -94,6 +102,8 @@ void main() {
       await tester.tap(find.text('Enter pixels'));
       await tester.pumpAndSettle();
       expect(find.text('Lens settings'), findsOneWidget);
+      expect(find.text('Width'), findsNothing);
+      expect(find.text('Height'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cameras'));

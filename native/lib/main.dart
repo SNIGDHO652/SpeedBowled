@@ -132,7 +132,9 @@ class _HomeState extends State<Home> {
   void edit([Profile? old]) => guard(() async {
     final p = await Navigator.push<Profile>(
       context,
-      MaterialPageRoute(builder: (_) => Editor(old)),
+      MaterialPageRoute(
+        builder: (_) => Editor(old, frame: movie?.preview),
+      ),
     );
     if (p != null) {
       await store(cams.save(p));
@@ -206,9 +208,9 @@ class _HomeState extends State<Home> {
     }
   });
   void compute() => guard(() async {
+    var profile = cams.active!;
     final start = double.tryParse(from.text.trim()),
         end = double.tryParse(to.text.trim()),
-        profile = cams.active!,
         clip = movie!;
     if (start == null ||
         end == null ||
@@ -217,6 +219,14 @@ class _HomeState extends State<Home> {
         'Choose a valid time interval inside the clip.',
       );
     profile.forFrame(clip.preview.width, clip.preview.height);
+    if (profile.width == null) {
+      profile = Profile.from({
+        ...profile.toJson(),
+        'width': clip.preview.width,
+        'height': clip.preview.height,
+      });
+      await store(cams.save(profile));
+    }
     final job = (
       path: media!.path,
       profile: profile,
@@ -304,11 +314,11 @@ class _HomeState extends State<Home> {
               ],
             ),
             Text(
-              '${p.focal.toStringAsFixed(2)} px    ·    ${p.width} × ${p.height}    ·    Ø ${p.diameter} cm',
+              '${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm',
             ),
             small,
             const Text(
-              'Match this profile to the recording lens and zoom. Choose the physical lens separately when recording.',
+              'Calibration and recording reuse the last lens you chose. Keep the zoom unchanged.',
             ),
           ]),
           gap,
@@ -320,6 +330,12 @@ class _HomeState extends State<Home> {
                 onPressed: () => load(true),
                 icon: const Icon(Icons.videocam_outlined),
                 label: const Text('Record'),
+              ),
+              TextButton(
+                onPressed: () => guard(() async {
+                  await chooseLens(context);
+                }),
+                child: const Text('Change lens'),
               ),
               OutlinedButton.icon(
                 onPressed: () => load(false),
@@ -437,7 +453,7 @@ class _HomeState extends State<Home> {
           if (p.id == cams.active?.id) label('SELECTED'),
           head(p.name),
           Text(
-            '${p.focal.toStringAsFixed(2)} px    ·    ${p.width} × ${p.height}    ·    Ø ${p.diameter} cm',
+            '${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm',
           ),
           small,
           actions([

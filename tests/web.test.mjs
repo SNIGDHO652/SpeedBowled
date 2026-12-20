@@ -28,12 +28,17 @@ test('A straight horizontal path has zero swing even while dropping and slowing'
   }
 });
 
-test('A native camera backup selects the correct lens and only scales matching crops', () => {
+test('A native camera backup selects the correct lens and scales across video formats', () => {
   const second = { ...camera, id: 'tele', focalPx: 2750 };
   const backup = { speedbowled: 1, cameras: [camera, second], selected: 'tele' };
   assert.deepEqual(parseCameras(JSON.stringify(backup)), backup);
   close(focalAt(second, 1280, 720), 5500);
-  assert.throws(() => focalAt(camera, 960, 720));
+  close(focalAt(camera, 960, 720), camera.focalPx * 1.5);
+  close(focalAt(camera, 360, 640), camera.focalPx);
+  const manual = profile({ ...camera, width: null, height: null });
+  close(focalAt(manual, 1280, 720), camera.focalPx);
+  assert.throws(() => profile({ ...camera, width: null }));
+  assert.throws(() => focalAt(camera, 0, 720));
   assert.throws(() => profile({ ...camera, hsv: [180, 0, 0] }));
   assert.throws(() => profile({ ...camera, focalPx: 0 }));
   assert.throws(() => parseCameras(JSON.stringify({ ...backup, cameras: [camera, camera] })));

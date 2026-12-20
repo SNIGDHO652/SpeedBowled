@@ -38,11 +38,12 @@ export function profile(p) {
     !Number.isFinite(p.diameterCm) ||
     p.diameterCm < 1 ||
     p.diameterCm > 50 ||
-    ![p.width, p.height].every((n) => Number.isInteger(n) && n > 0 && n <= 32000) ||
+    (!(p.width === null && p.height === null) &&
+      ![p.width, p.height].every((n) => Number.isInteger(n) && n > 0 && n <= 32000)) ||
     !validList(p.hsv, [179, 255, 255], true) ||
     !validList(p.tolerance, [100, 100, 100], false)
   )
-    throw Error('Check the camera name, focal length, resolution, diameter and HSV settings.');
+    throw Error('Check the camera name, focal length, diameter and HSV settings.');
   const { id, name, focalPx, diameterCm, width, height, hsv, tolerance } = p;
   return { id, name: name.trim(), focalPx, diameterCm, width, height, hsv, tolerance };
 }
@@ -60,11 +61,11 @@ export function parseCameras(text) {
   };
 }
 export function focalAt(p, w, h) {
-  if (!w || !h || Math.abs(w / h / (p.width / p.height) - 1) > 0.01)
-    throw Error(
-      'The clip and camera have different aspect ratios. Use a matching crop and orientation or recalibrate.',
-    );
-  return (p.focalPx * w) / p.width;
+  if (![w, h].every((n) => Number.isInteger(n) && n > 0))
+    throw Error('The video has invalid frame dimensions.');
+  // Rotation swaps the axes. Assume the same field of view along the long edge.
+  if (p.width === null) return p.focalPx;
+  return (p.focalPx * Math.max(w, h)) / Math.max(p.width, p.height);
 }
 export function summarize(samples) {
   const values = samples.filter(Number.isFinite);

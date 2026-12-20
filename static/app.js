@@ -276,6 +276,33 @@ function unlockVideoStep() {
 }
 
 
+let captureDevice;
+const deviceKey = "speedbowled.captureDevice";
+try {
+  captureDevice = localStorage.getItem(deviceKey);
+} catch {
+  // Keep the choice in memory if browser storage is unavailable.
+}
+
+async function openCaptureDevice() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: captureDevice
+      ? { deviceId: { ideal: captureDevice } }
+      : { facingMode: { ideal: "environment" } },
+    audio: false,
+  });
+  const id = stream.getVideoTracks()[0].getSettings().deviceId;
+  if (id) {
+    captureDevice = id;
+    try {
+      localStorage.setItem(deviceKey, id);
+    } catch {
+      // Session-only preference.
+    }
+  }
+  return stream;
+}
+
 async function startCalibrationCamera() {
   try {
     getTrackingSettings();
@@ -285,14 +312,7 @@ async function startCalibrationCamera() {
     );
 
     state.calibrationStream =
-      await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: {
-            ideal: "environment",
-          },
-        },
-        audio: false,
-      });
+      await openCaptureDevice();
 
     const video = $(
       "calibrationCamera",
@@ -848,14 +868,7 @@ async function openVideoCamera() {
     );
 
     state.videoStream =
-      await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: {
-            ideal: "environment",
-          },
-        },
-        audio: false,
-      });
+      await openCaptureDevice();
 
     const camera = $(
       "analysisCamera",

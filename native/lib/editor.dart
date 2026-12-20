@@ -9,7 +9,8 @@ import 'design.dart';
 
 class Editor extends StatefulWidget {
   final Profile? current;
-  const Editor(this.current, {super.key});
+  final Photo? frame;
+  const Editor(this.current, {this.frame, super.key});
   @override
   State<Editor> createState() => _EditorState();
 }
@@ -18,6 +19,8 @@ class _EditorState extends State<Editor> {
   final fields = <TextEditingController>[];
   Profile? get old => widget.current;
   Photo? photo;
+  double? measuredFocal;
+  int? measuredWidth, measuredHeight;
   Measured? measurement;
   bool busy = false, manual = false;
   String? error;
@@ -29,8 +32,6 @@ class _EditorState extends State<Editor> {
       old?.name ?? '',
       old?.diameter ?? 7.25,
       old?.focal ?? '',
-      old?.width ?? 1920,
-      old?.height ?? 1080,
       ...old?.rule.hsv ?? [0, 220, 190],
       ...old?.rule.tolerance ?? [10, 40, 40],
     ]) {
@@ -56,12 +57,12 @@ class _EditorState extends State<Editor> {
   int whole(int i) {
     final v = number(i);
     if (v != v.round())
-      throw const FormatException('Use whole pixels and whole HSV values.');
+      throw const FormatException('Use whole HSV values.');
     return v.round();
   }
 
   List<double> get tolerance {
-    final t = [number(8), number(9), number(10)];
+    final t = [number(6), number(7), number(8)];
     if (t.any((x) => x < 0 || x > 100))
       throw const FormatException('Use tolerances from 0 to 100%.');
     return t;
@@ -104,7 +105,10 @@ class _EditorState extends State<Editor> {
       final m = await Isolate.run(() => calibrate(pic, x, y, d, tol));
       if (!mounted) return;
       measurement = m;
-      final vals = [m.focal, pic.width, pic.height, ...m.rule.hsv];
+      measuredFocal = m.focal;
+      measuredWidth = pic.width;
+      measuredHeight = pic.height;
+      final vals = [m.focal, ...m.rule.hsv];
       for (int i = 0; i < vals.length; i++) {
         fields[i + 2].text = vals[i].toString();
       }
@@ -119,14 +123,16 @@ class _EditorState extends State<Editor> {
     try {
       if (!manual && measurement == null)
         throw const FormatException('Tap the ball to measure it first.');
+      final focal = number(2);
+      final keepReference = focal == (measuredFocal ?? old?.focal);
       final p = Profile(
         old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
         fields[0].text.trim(),
-        number(2),
+        focal,
         number(1),
-        whole(3),
-        whole(4),
-        (hsv: [whole(5), whole(6), whole(7)], tolerance: tolerance),
+        (keepReference ? measuredWidth ?? old?.width : null) ?? widget.frame?.width,
+        (keepReference ? measuredHeight ?? old?.height : null) ?? widget.frame?.height,
+        (hsv: [whole(3), whole(4), whole(5)], tolerance: tolerance),
       );
       Navigator.pop(context, Profile.from(p.toJson()));
     } catch (e) {
@@ -204,18 +210,16 @@ class _EditorState extends State<Editor> {
                         head('Lens settings'),
                         small,
                         const Text(
-                          'Use pixel units at this exact resolution and crop. Each lens or zoom needs its own profile.',
+                          'Use the focal length in pixels for your video. Frame dimensions are read automatically.',
                         ),
                         gap,
                         field(fields[2], 'Focal length', unit: 'px'),
-                        gap,
-                        row(3, ['Width', 'Height']),
                         gap,
                         const Text(
                           'Ball color in OpenCV HSV. Default is red. For a different ball, calibrate from a photo.',
                         ),
                         gap,
-                        row(5, ['H 0–179', 'S 0–255', 'V 0–255']),
+                        row(3, ['H 0–179', 'S 0–255', 'V 0–255']),
                       ] else ...[
                         head('Place the ball 1 m away'),
                         small,
@@ -282,7 +286,7 @@ class _EditorState extends State<Editor> {
                       gap,
                       const Text('HSV tolerances'),
                       small,
-                      row(8, ['Hue', 'Sat.', 'Value'], percent: true),
+                      row(6, ['Hue', 'Sat.', 'Value'], percent: true),
                       if (busy) ...[gap, const LinearProgressIndicator()],
                       if (error != null) ...[gap, note(error!)],
                       gap,
