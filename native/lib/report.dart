@@ -1,5 +1,7 @@
 import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
+
 import 'design.dart';
 import 'metrics.dart';
 
@@ -37,14 +39,16 @@ class ReportView extends StatelessWidget {
             Text('${e.t.toStringAsFixed(3)} s   •   ${val(e.angle)}° change'),
           small,
           const Text(
-            'Sharp turns can indicate a bounce. Speed summaries exclude ±0.15 s around these events. Direction change includes gravity.',
+            'Sharp turns can indicate a bounce. Speed summaries exclude ±0.15 s around these events. Horizontal swing compares travel with the incoming direction. Positive is right and negative is left. Vertical motion is excluded.',
           ),
         ]),
+        gap,
+        Trail(r, key: ObjectKey(r)),
         gap,
         for (final (title, unit, data) in [
           ('Speed', 'km/h', r.speed),
           ('Acceleration', 'm/s²', r.acceleration),
-          ('3D direction change', '°/s', r.turn),
+          ('Horizontal swing', '°/s', r.turn),
         ]) ...[Plot(title, unit, data, r), gap],
       ],
     );
@@ -153,10 +157,13 @@ class _Line extends CustomPainter {
   void paint(Canvas c, Size s) {
     final first = series.first.t,
         last = series.last.t,
+        low = min(0.0, series.map((p) => p.value).reduce(min)),
         peak = max(.001, series.map((p) => p.value).reduce(max));
     double x(double t) => (t - first) * s.width / max(1e-8, last - first);
-    Offset coord(Sample p) =>
-        Offset(x(p.t), s.height - 4 - (s.height - 10) * p.value / peak);
+    Offset coord(Sample p) => Offset(
+      x(p.t),
+      s.height - 4 - (s.height - 10) * (p.value - low) / (peak - low),
+    );
     final pen = Paint()..color = const Color(0xffdee6e2);
     for (int i = 0; i <= 4; i++) {
       c.drawLine(
@@ -174,6 +181,14 @@ class _Line extends CustomPainter {
         pen
           ..color = rust
           ..strokeWidth = 1.6,
+      );
+    }
+    if (low < 0) {
+      final zero = coord((t: first, value: 0.0)).dy;
+      c.drawLine(
+        Offset(0, zero),
+        Offset(s.width, zero),
+        pen..color = Colors.blueGrey,
       );
     }
     final path = Path()..moveTo(0, coord(series.first).dy);
@@ -200,4 +215,83 @@ class _Line extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _Line old) => true;
+}
+
+class Trail extends StatefulWidget {
+  final Report data;
+  const Trail(this.data, {super.key});
+  @override
+  State<Trail> createState() => _TrailState();
+}
+
+class _TrailState extends State<Trail> {
+  int? cursor;
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.data, last = d.path.length - 1, index = cursor ?? last;
+    final p = d.path[index];
+    return panel([
+      head('Ball path'),
+      small,
+      const Text(
+        'Scrub through time to see the center and radius in the source frame.',
+      ),
+      small,
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 300),
+          child: AspectRatio(
+            aspectRatio: d.width / d.height,
+            child: CustomPaint(painter: _Trail(d, index)),
+          ),
+        ),
+      ),
+      Slider(
+        value: index.toDouble(),
+        max: last.toDouble(),
+        divisions: last,
+        label: '${p.t.toStringAsFixed(3)} s',
+        onChanged: (v) => setState(() => cursor = v.round()),
+      ),
+      Text(
+        '${p.t.toStringAsFixed(3)} s   ·   Center (${val(p.ball.x)}, ${val(p.ball.y)}) px   ·   Radius ${val(p.ball.r)} px',
+      ),
+    ]);
+  }
+}
+
+class _Trail extends CustomPainter {
+  final Report d;
+  final int index;
+  _Trail(this.d, this.index);
+  @override
+  void paint(Canvas c, Size s) {
+    c.save();
+    c.clipRect(Offset.zero & s);
+    c.drawColor(Colors.white, BlendMode.src);
+    final k = s.width / d.width;
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (int i = 0; i <= index; i++) {
+      final p = d.path[i], b = p.ball, here = Offset(k * b.x, k * b.y);
+      stroke.color = i == index ? rust : const Color(0x60158372);
+      if (i > 0 &&
+          p.track == d.path[i - 1].track &&
+          p.t - d.path[i - 1].t <= .25) {
+        final a = d.path[i - 1].ball;
+        c.drawLine(Offset(k * a.x, k * a.y), here, stroke);
+      }
+      c.drawCircle(here, b.r * k, stroke);
+      c.drawCircle(
+        here,
+        i == index ? 2.4 : 1.0,
+        Paint()..color = i == index ? rust : teal,
+      );
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Trail old) => index != old.index || d != old.d;
 }

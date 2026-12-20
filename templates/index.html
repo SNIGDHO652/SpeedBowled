@@ -112,7 +112,7 @@
         <div>
           <h3>Inspect every delivery</h3>
           <p>
-            View speed, acceleration and 3-D direction change. Detected
+            View speed, acceleration and horizontal swing. Detected
             bounces are marked directly on the graphs and excluded from
             speed summary statistics around the impact.
           </p>
@@ -626,7 +626,7 @@
             </div>
 
             <strong class="metric-main" id="swingAvg">—</strong>
-            <div class="metric-unit">°/s direction change</div>
+            <div class="metric-unit">°/s · + right / − left</div>
 
             <div class="metric-range">
               <span>
@@ -641,6 +641,14 @@
             </div>
           </article>
         </div>
+
+        <article class="chart-card" id="trailCard" hidden>
+          <h3>Ball path</h3>
+          <p>Drag through time to see the center and apparent radius. Swing compares horizontal travel with the incoming direction and excludes vertical motion.</p>
+          <canvas id="ballTrail" style="display:block;background:white;width:100%;max-width:560px;height:auto;max-height:400px;object-fit:contain;margin:auto"></canvas>
+          <input type="range" aria-label="Inspect ball path" id="trailSlider" min="0" step="1" style="width:100%">
+          <output id="trailValue"></output>
+        </article>
 
         <div class="chart-help">
           <span>↖</span>
@@ -699,7 +707,7 @@
             <div class="chart-heading">
               <div>
                 <span>SWING</span>
-                <h3>3-D direction change</h3>
+                <h3>Horizontal swing</h3>
               </div>
 
               <strong>°/s</strong>

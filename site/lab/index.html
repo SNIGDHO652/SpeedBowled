@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b302e" />
+    <meta
+      name="description"
+      content="Calibrate your own lens and measure a cricket ball’s speed, acceleration and horizontal swing from a video, on your device."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Delivery lab · SpeedBowled</title>
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="icon" href="../ball.svg" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="lab.css" />
+    <script type="module" src="lab.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <a class="brand" href="../"
+          ><img src="../ball.svg" width="34" height="34" alt="" />SpeedBowled</a
+        >
+        <nav>
+          <a href="../#versions">Downloads</a
+          ><button class="quiet" id="guideBtn">Field guide</button
+          ><span id="offline" role="status">Checking offline files…</span
+          ><button hidden id="install">Install app</button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro row">
+        <div>
+          <div class="kicker">Video analysis</div>
+          <h1>Delivery lab</h1>
+        </div>
+        <span class="local">Your videos stay on this device</span>
+      </div>
+      <noscript>Enable JavaScript to analyze clips in your browser.</noscript>
+      <div id="storageWarning" role="alert" hidden></div>
+      <aside id="guide" hidden>
+        <button class="quiet" id="closeGuide">Close guide</button>
+        <h2>Get a reliable reading</h2>
+        <ol>
+          <li>
+            <b>Keep the camera still and upright.</b> Use a tripod, level the horizon and point
+            along the pitch, safely behind a net. Face the delivery head-on or from behind. Keep the
+            lens clear of the ball’s path. Roll or panning can turn vertical motion into apparent
+            swing.
+          </li>
+          <li>
+            <b>Use sharp, real-time video.</b> Prefer 1080p or 4K and 60–120 fps in bright light,
+            with a short exposure. Lock focus and zoom. Avoid handheld footage, slow-motion exports,
+            variable crops and digital stabilization. Keep the whole delivery in frame against a
+            contrasting background.
+          </li>
+          <li>
+            <b>Calibrate each lens.</b> Measure the ball diameter. Place its center 1 metre from the
+            lens, use the same resolution, orientation and crop, and save a reference. A still from
+            the same video mode is ideal.
+          </li>
+          <li>
+            <b>Check the outline.</b> Tap the center of the ball. If the outline covers the
+            background, narrow the HSV tolerances. If it misses part of the ball, widen them. Select
+            the saved camera, trim to just one delivery and analyze.
+          </li>
+          <li>
+            <b>Inspect the path.</b> Sudden jumps, changes in radius or missing frames can distort
+            speed and swing. A few pixels of blur matter for a distant ball. Compare with a known
+            reference before relying on the numbers.
+          </li>
+        </ol>
+        <p>
+          Swing is the change from the incoming horizontal direction in degrees per second. Right is
+          positive, left is negative, and vertical motion is excluded. A sideways deflection can
+          also cause a reading.
+        </p>
+        <a href="../#install">Offline and download instructions →</a>
+      </aside>
+      <div class="layout">
+        <fieldset id="settings">
+          <section class="card">
+            <div class="row">
+              <h2><span>01</span> Camera</h2>
+              <button id="add" class="tint">＋ Add camera</button>
+            </div>
+            <select id="cameras" aria-label="Camera profile">
+              <option value="">Choose a camera</option>
+            </select>
+            <div id="cameraDetails" class="note">Save the focal length for each lens and zoom.</div>
+            <div class="actions">
+              <button class="quiet" id="edit" hidden>Edit</button
+              ><button class="quiet danger" id="delete" hidden>Delete</button>
+              <button class="quiet" id="backup" hidden>Export</button
+              ><button class="quiet" id="restore">Restore cameras</button>
+            </div>
+            <input type="file" id="restoreFile" accept=".json,application/json" hidden />
+          </section>
+          <section class="card">
+            <div class="row">
+              <h2><span>02</span> Delivery</h2>
+              <button class="quiet" id="clear" hidden>Clear</button>
+            </div>
+            <div class="actions">
+              <button class="tint grow" id="open">Open video</button
+              ><button class="border grow" id="record">Record</button>
+            </div>
+            <input type="file" accept="video/*" id="videoFile" hidden /><input
+              hidden
+              id="capture"
+              type="file"
+              capture="environment"
+              accept="video/*"
+            />
+            <div id="window" hidden>
+              <div class="cols">
+                <label
+                  >Start (s)<input type="number" id="from" value="0" min="0" step="any" /></label
+                ><label>End (s)<input type="number" id="to" min="0" step="any" /></label>
+              </div>
+              <div class="row">
+                <button class="quiet" id="setFrom">Set start here</button
+                ><button class="quiet" id="setTo">Set end here</button>
+              </div>
+              <button class="border full" id="sample">Sample ball color</button>
+              <p class="note" id="hsvHint"></p>
+            </div>
+            <details id="advanced">
+              <summary>Tracking settings</summary>
+              <p class="note">HSV tolerances apply to this run. Save defaults with the camera.</p>
+              <div class="thirds" id="runTolerance"></div>
+              <label class="check"
+                ><input type="checkbox" checked id="gpu" />Use WebGPU when available</label
+              >
+              <p class="note">Parallel color and motion tests. Switch off for CPU processing.</p>
+              <hr />
+              <h3>Optional ONNX model</h3>
+              <p class="note">
+                Use a trusted SpeedBowled refiner up to 64 MiB. The model adjusts the center and
+                radius of detected balls.
+              </p>
+              <input id="model" type="file" accept=".onnx" hidden />
+              <div class="actions">
+                <button id="chooseModel" class="quiet">Load model</button
+                ><button id="removeModel" class="quiet danger" hidden>Remove</button>
+              </div>
+              <label class="check" id="modelRow" hidden
+                ><input type="checkbox" id="enableModel" /><span id="modelName"></span
+              ></label>
+            </details>
+          </section>
+          <button id="analyze" class="full primary">Analyze delivery <span>→</span></button>
+        </fieldset>
+        <div class="stage">
+          <section class="card clip">
+            <div class="row">
+              <h2 id="clipTitle">Video preview</h2>
+              <div class="kicker" id="clipInfo"></div>
+            </div>
+            <div class="screen">
+              <video id="video" playsinline muted controls hidden preload="auto"></video>
+              <canvas
+                id="picker"
+                hidden
+                aria-label="Tap the center of the ball to sample its color"
+              ></canvas>
+              <div id="empty">
+                <div class="kicker">Explore a practice delivery</div>
+                <h2>See the ball<br />in motion.</h2>
+                <button id="example">Try sample clip <span>→</span></button>
+                <small>Synthetic video · 1.2 s</small>
+              </div>
+            </div>
+            <p id="tip">
+              Keep the camera level and still. Use a sharp clip at normal playback speed.
+            </p>
+          </section>
+          <section id="pathCard" class="card" hidden>
+            <div class="row">
+              <h2>Ball path</h2>
+              <button id="playTrail" class="tint">▶︎ Replay</button>
+            </div>
+            <div class="plot">
+              <canvas
+                id="trail"
+                aria-label="Ball center and apparent radius at successive video times"
+              ></canvas>
+            </div>
+            <input id="time" type="range" min="0" step="1" aria-label="Scrub ball trajectory" />
+            <div class="row read"><strong id="stamp"></strong><span id="position"></span></div>
+            <p class="note">
+              Teal rings show earlier radii. The red ring marks the selected detection. Gaps
+              indicate lost frames.
+            </p>
+          </section>
+        </div>
+      </div>
+      <div id="message" aria-live="polite" hidden></div>
+      <div id="working" hidden>
+        <div class="row">
+          <strong role="status" id="state"></strong><button id="stop" class="border">Cancel</button>
+        </div>
+        <progress id="progress" max="1"></progress>
+      </div>
+      <section id="results" hidden>
+        <div class="row reportTop">
+          <div>
+            <div class="kicker" id="source"></div>
+            <h2>Delivery report</h2>
+          </div>
+          <button id="csv" class="border">Export CSV ↓</button>
+        </div>
+        <p id="tracking"></p>
+        <p id="warning" hidden></p>
+        <div class="metrics" id="metrics"></div>
+        <div class="bottom">
+          <b>Possible bounces</b>
+          <div id="events"></div>
+          <p class="note">
+            Speed summaries omit ±0.15 s around abrupt turns. Swing compares horizontal headings. A
+            positive value means right, a negative value means left. The signed average can cancel
+            opposite turns.
+          </p>
+        </div>
+      </section>
+      <footer class="row">
+        <a href="../">← SpeedBowled downloads</a
+        ><span>Calibrated estimates · Check against a reference</span>
+      </footer>
+    </main>
+
+    <dialog id="editor">
+      <form id="cameraForm">
+        <div class="row">
+          <h2 id="editorTitle">Add camera</h2>
+          <button type="button" class="quiet" id="closeEditor">Cancel</button>
+        </div>
+        <div class="cols">
+          <label
+            >Camera name<input
+              id="cameraName"
+              placeholder="Rear camera · 1×"
+              required
+              maxlength="60" /></label
+          ><label
+            >Ball diameter (cm)<input
+              type="number"
+              id="diameter"
+              required
+              value="7.25"
+              min="1"
+              max="50"
+              step="any"
+          /></label>
+        </div>
+        <div class="tabs">
+          <button type="button" id="automatic" aria-pressed="true">Calibrate at 1 m</button
+          ><button type="button" id="manual" aria-pressed="false">Enter pixels</button>
+        </div>
+        <div id="measure">
+          <p>
+            Place the ball center <b>1 metre from the lens</b>. Match the delivery’s zoom and crop.
+            Load a photo or first frame of a reference clip, then tap the center of the ball.
+          </p>
+          <div class="actions">
+            <button type="button" class="border" id="reference">Photo or clip</button
+            ><button type="button" class="border" id="current">Use paused frame</button>
+          </div>
+          <input id="referenceFile" type="file" accept="image/*,video/*" hidden />
+          <div class="refBox" hidden>
+            <canvas id="photo" aria-label="Tap ball center to calculate focal length"></canvas>
+          </div>
+          <div id="reading" role="status"></div>
+        </div>
+        <div id="pixels" hidden>
+          <label
+            >Focal length (px)<input type="number" id="focal" min="10" max="50000" step="any"
+          /></label>
+          <div class="cols">
+            <label>Width (px)<input type="number" id="width" min="1" max="32000" /></label
+            ><label>Height (px)<input type="number" id="height" min="1" max="32000" /></label>
+          </div>
+          <div id="ballHSV" class="thirds"></div>
+        </div>
+        <h3>Color tolerance</h3>
+        <div class="thirds" id="defaults"></div>
+        <p class="note">
+          Narrow the range if the background is selected. Widen it if the ring misses the edge.
+        </p>
+        <div id="editorError" role="alert" hidden></div>
+        <button id="saveCamera" class="primary full">Save camera</button>
+      </form>
+    </dialog>
+    <dialog id="recorder">
+      <div class="row">
+        <h2>Record delivery</h2>
+        <button id="closeRecorder" class="quiet">Close</button>
+      </div>
+      <video id="live" autoplay playsinline muted></video
+      ><select id="devices" aria-label="Choose recording device"></select>
+      <p>
+        Choose the lens matching your calibration. Recording is silent and stays in this session.
+      </p>
+      <button class="primary full" id="toggleRecord">Start recording</button>
+    </dialog>
+  </body>
+</html>

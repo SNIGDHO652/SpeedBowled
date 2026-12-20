@@ -1,54 +1,262 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b302e">
-<meta name="description" content="Get SpeedBowled for Android and Windows. Measure cricket deliveries on your device without uploading your clips.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SpeedBowled · App downloads</title>
-<link rel="icon" href="ball.svg"><link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
-</head>
-<body>
-<header><div class="wrap bar">
-  <a class="brand" href="./"><img src="ball.svg" width="35" height="35" alt="">SpeedBowled</a>
-  <nav><a href="#install">How to install</a><a href="https://github.com/SNIGDHO652/SpeedBowled">GitHub ↗</a></nav>
-</div></header>
-<main class="wrap">
-<section class="hero">
-  <div class="copy"><div class="eyebrow"><i></i> Offline cricket analysis</div>
-    <h1>Measure your<br><em>bowling speed.</em></h1>
-    <p>Record a delivery or open a clip. Track speed, acceleration and changes in direction, right on your device.</p>
-    <a class="button" href="#versions">Get SpeedBowled <span>↓</span></a>
-  </div>
-  <svg viewBox="0 0 500 415" class="pitch" aria-hidden="true">
-    <defs><pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" fill="none" stroke="#a2dcc5" opacity=".18"/></pattern></defs>
-    <rect width="500" height="415" fill="url(#grid)"/>
-    <g fill="none" stroke="#8ec8ad" opacity=".5">
-      <circle cx="257" cy="223" r="182"/><circle cx="257" cy="223" r="134" stroke-dasharray="4 7"/>
-      <path d="M-45 424 273 159h135l120 265M42 350h448M212 212h240M245 184h182M124 268v116M457 268v116"/>
-    </g>
-    <g stroke="#ccedd6" stroke-linecap="round" stroke-width="7"><path d="M327 181v-63m17 63v-63m17 63v-63m-35-5h15m6 0h15"/></g>
-    <path d="M-5 38Q112 27 270 282Q338 185 510 211" stroke="#ddff88" stroke-width="3.2" fill="none" stroke-dasharray="7 8"/>
-    <circle cx="270" cy="282" r="7" fill="#ddff88"/><ellipse cx="270" cy="282" rx="32" ry="11" stroke="#ddff88" fill="none"/>
-    <path d="m58 143 92 25m-54-47 55 17m-33-67 51 20" stroke="#85b7a6" stroke-width="2.7" stroke-linecap="round"/>
-    <image href="ball.svg" x="121" y="78" height="141" width="141" transform="rotate(-19 191 148)"/>
-    <g stroke="white" stroke-width="2" fill="none"><path d="M106 107V66h41m89 0h41v41m0 85v41h-41m-89 0h-41v-41"/></g>
-  </svg>
-</section>
-<section id="versions">
-  <div class="row"><div><div class="eyebrow">Android &amp; Windows</div><h2>App versions</h2></div><button id="reload" type="button">↻ &nbsp; Refresh</button></div>
-  <div id="list" aria-live="polite"><p>Checking for published builds…</p></div>
-  <noscript><a href="https://github.com/SNIGDHO652/SpeedBowled/releases">Browse releases on GitHub ↗</a></noscript>
-  <aside><strong>Before you update</strong><span>Updates or reinstalling may erase saved cameras and model weights. Export your cameras from the Cameras tab and keep your original ONNX file. Android test builds may require uninstalling the old version.</span></aside>
-</section>
-<section id="install">
-  <h2>How to install</h2>
-  <div class="columns"><article><b>01 &nbsp; / &nbsp; ANDROID</b><h3>Install the test APK</h3><p>On a 64-bit ARM phone running Android 7 or later, download the APK from the release. Open it and follow Android’s installer prompts. These are test builds outside the Play Store.</p></article>
-  <article><b>02 &nbsp; / &nbsp; WINDOWS</b><h3>Unzip the whole folder</h3><p>Extract the x64 ZIP into a new folder and run <code>speedbowled.exe</code> there. Keep its data and DLLs together. The portable build is unsigned. If prompted about missing runtime DLLs, install the <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft Visual C++ x64 runtime</a>.</p></article></div>
-  <details><summary>How do I save a camera?</summary><p>Tap Add camera. Photograph the ball at 1 metre and tap its center. Check the outline and save. You can also enter the focal length in pixels. Keep the lens, zoom and crop consistent.</p></details>
-  <details><summary>Does the app need internet?</summary><p>No. The app analyzes videos locally. You only need a connection to download releases. Speed estimates depend on visibility, calibration and the video timebase.</p></details>
-  <details><summary>Can I use my own model?</summary><p>Yes. Import a compatible ONNX refiner from the Model tab, then enable it for the session. The training guide in the native folder of the release source explains the tensor format.</p></details>
-</section>
-<footer><a href="https://github.com/SNIGDHO652/SpeedBowled/releases">All GitHub releases ↗</a><span>SpeedBowled</span></footer>
-</main></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b302e" />
+    <meta
+      name="description"
+      content="Use SpeedBowled offline in your browser or download it for Android and Windows. Measure cricket deliveries on your device without uploading your clips."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>SpeedBowled · Cricket video analysis</title>
+    <link rel="icon" href="ball.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="./"
+          ><img src="ball.svg" width="35" height="35" alt="" />SpeedBowled</a
+        >
+        <nav>
+          <a href="#install">Offline setup</a><a href="#versions">Downloads</a
+          ><a href="./lab/">Open web app →</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div class="copy">
+          <div class="eyebrow"><i></i> Offline cricket analysis</div>
+          <h1>Measure your<br /><em>bowling speed.</em></h1>
+          <p>
+            Track speed, acceleration and left–right swing from a single video. Your footage stays
+            on your device.
+          </p>
+          <div class="cta">
+            <a class="button" href="./lab/">Open web app <span>→</span></a>
+            <a class="button secondary" href="#versions">Downloads <span>↓</span></a>
+          </div>
+        </div>
+        <svg viewBox="0 0 500 415" class="pitch" aria-hidden="true">
+          <defs>
+            <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse">
+              <path d="M38 0H0V38" fill="none" stroke="#a2dcc5" opacity=".18" />
+            </pattern>
+          </defs>
+          <rect width="500" height="415" fill="url(#grid)" />
+          <g fill="none" stroke="#8ec8ad" opacity=".5">
+            <circle cx="257" cy="223" r="182" />
+            <circle cx="257" cy="223" r="134" stroke-dasharray="4 7" />
+            <path
+              d="M-45 424 273 159h135l120 265M42 350h448M212 212h240M245 184h182M124 268v116M457 268v116"
+            />
+          </g>
+          <g stroke="#ccedd6" stroke-linecap="round" stroke-width="7">
+            <path d="M327 181v-63m17 63v-63m17 63v-63m-35-5h15m6 0h15" />
+          </g>
+          <path
+            d="M-5 38Q112 27 270 282Q338 185 510 211"
+            stroke="#ddff88"
+            stroke-width="3.2"
+            fill="none"
+            stroke-dasharray="7 8"
+          />
+          <circle cx="270" cy="282" r="7" fill="#ddff88" />
+          <ellipse cx="270" cy="282" rx="32" ry="11" stroke="#ddff88" fill="none" />
+          <path
+            d="m58 143 92 25m-54-47 55 17m-33-67 51 20"
+            stroke="#85b7a6"
+            stroke-width="2.7"
+            stroke-linecap="round"
+          />
+          <image
+            href="ball.svg"
+            x="121"
+            y="78"
+            height="141"
+            width="141"
+            transform="rotate(-19 191 148)"
+          />
+          <g stroke="white" stroke-width="2" fill="none">
+            <path d="M106 107V66h41m89 0h41v41m0 85v41h-41m-89 0h-41v-41" />
+          </g>
+        </svg>
+      </section>
+      <section id="install">
+        <div class="eyebrow">Browser · Phone or laptop</div>
+        <h2>Take the web app offline</h2>
+        <div class="columns trio">
+          <article>
+            <b>01 &nbsp; / &nbsp; LOAD</b>
+            <h3>Open it once online</h3>
+            <p>
+              Use a regular browser window. <a href="./lab/">Open the web app</a> and wait for
+              <strong>Offline ready</strong>. Leave the tab open while it saves the analysis tools
+              and sample clip. Allow about 13 MB of space.
+            </p>
+          </article>
+          <article>
+            <b>02 &nbsp; / &nbsp; SAVE</b>
+            <h3>Add a shortcut</h3>
+            <p>
+              Choose <strong>Install app</strong> if offered. On Android, check the browser menu for
+              Install or Add to Home screen. On a laptop, use the install icon in Chrome or Edge, or
+              bookmark the lab.
+            </p>
+          </article>
+          <article>
+            <b>03 &nbsp; / &nbsp; CHECK</b>
+            <h3>Test before practice</h3>
+            <p>
+              Disconnect, reopen the lab in the same browser profile and choose
+              <strong>Try sample clip</strong>, then <strong>Analyze delivery</strong>. If it fails,
+              reconnect, allow site storage and reload. Downloads and updates need internet.
+            </p>
+          </article>
+        </div>
+        <p class="hint">
+          Clearing site data or freeing up storage can remove offline files, cameras and models. Use
+          <strong>Export</strong> under Camera to keep a backup. Restore it in another browser with
+          <strong>Restore cameras</strong>.
+        </p>
+      </section>
+      <section id="versions">
+        <div class="row">
+          <div>
+            <div class="eyebrow">Android &amp; Windows</div>
+            <h2>App versions</h2>
+          </div>
+          <button id="reload" type="button">↻ &nbsp; Refresh</button>
+        </div>
+        <div id="list" aria-live="polite"><p>Checking for published builds…</p></div>
+        <noscript
+          ><a href="https://github.com/SNIGDHO652/SpeedBowled/releases"
+            >Browse releases on GitHub ↗</a
+          ></noscript
+        >
+        <aside>
+          <strong>Before you update</strong
+          ><span
+            >Updates or reinstalling may erase saved cameras and model weights. Export your cameras
+            from the Cameras tab and keep your original ONNX file. Android test builds may require
+            uninstalling the old version.</span
+          >
+        </aside>
+      </section>
+      <section id="native">
+        <div class="eyebrow">Native apps</div>
+        <h2>Download and install</h2>
+        <p class="intro">
+          Choose a release above. Open its version name for release notes and checksums. Compare the
+          file’s SHA-256 with the published checksum before installing. Both apps work offline after
+          setup.
+        </p>
+        <div class="columns">
+          <article>
+            <b>ANDROID &nbsp; / &nbsp; ARM64</b>
+            <h3>Install the test APK</h3>
+            <ol>
+              <li>
+                Use an ARM64 phone with Android 7 or newer. Select <strong>Android APK</strong> and
+                wait for the download.
+              </li>
+              <li>
+                Open Downloads, select the APK and follow the Android installation prompts. These
+                are test builds distributed outside Google Play.
+              </li>
+              <li>
+                Launch SpeedBowled. Allow camera access if you want to record, or choose an existing
+                clip. If installation is blocked, use the <a href="./lab/">web app</a>.
+              </li>
+            </ol>
+          </article>
+          <article>
+            <b>WINDOWS &nbsp; / &nbsp; X64</b>
+            <h3>Extract the portable app</h3>
+            <ol>
+              <li>
+                Select <strong>Windows ZIP</strong>. In Downloads, right-click the ZIP and choose
+                <strong>Extract All</strong> into a new folder.
+              </li>
+              <li>
+                Run <code>speedbowled.exe</code> inside the extracted folder. Keep its DLLs and data
+                together. For missing runtime DLLs, install the
+                <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Visual C++ x64 runtime</a>.
+              </li>
+              <li>
+                The portable app is unsigned. If Smart App Control blocks it, keep protection
+                enabled and use the <a href="./lab/">offline web app</a>.
+              </li>
+            </ol>
+          </article>
+        </div>
+      </section>
+      <section id="guide">
+        <div class="eyebrow">Field guide</div>
+        <h2>Measure a delivery</h2>
+        <details open>
+          <summary>1. Set up the camera</summary>
+          <p>
+            Mount it upright on a tripod. Level the horizon and aim along the pitch from a safe
+            position behind a net. Keep the camera still. Use bright light, a short exposure, 1080p
+            or 4K and preferably 60–120 fps. Lock focus and zoom. Avoid digital stabilization,
+            changing crops and slow-motion exports. Save at real-time speed.
+          </p>
+        </details>
+        <details>
+          <summary>2. Calibrate and save a lens</summary>
+          <p>
+            Measure your ball’s diameter. Place its center 1 metre from the lens. Tap
+            <strong>Add camera</strong>, name the lens, enter the diameter and load a reference
+            photo or clip with the same orientation, resolution and zoom as your recording. Tap the
+            ball’s center and check the outline. Save a separate profile for each lens and zoom. You
+            can also enter a known focal length in pixels.
+          </p>
+        </details>
+        <details>
+          <summary>3. Track one ball</summary>
+          <p>
+            Select the matching camera and open or record a clip. Set the start and end to one
+            delivery. Pause at a sharp frame and use <strong>Sample ball color</strong> if the
+            lighting has changed. Widen the color tolerances for missed edges or narrow them if the
+            background is detected. Choose <strong>Analyze delivery</strong>. The browser can use
+            WebGPU for parallel pixel tests and falls back to CPU processing.
+          </p>
+        </details>
+        <details>
+          <summary>4. Read the path and swing</summary>
+          <p>
+            In the web app, scrub or replay the white ball path to check the center and apparent
+            radius. Watch for jumps and gaps. Speed is estimated in 3D. Swing measures how far the
+            ball turns from its incoming direction in the horizontal plane per second. Right is
+            positive and left is negative. Vertical motion is ignored. A sideways deflection or a
+            tracking error can also cause a reading. Older downloads may still use the previous 3D
+            turn rate.
+          </p>
+        </details>
+        <details>
+          <summary>Can I use my own model?</summary>
+          <p>
+            Open Tracking settings in the web app or the Model tab in the native app. Import a
+            trusted, compatible ONNX refiner and enable it for this session. Keep your original
+            file. See the
+            <a href="https://github.com/SNIGDHO652/SpeedBowled/tree/main/native"
+              >native training guide</a
+            >
+            for the required format.
+          </p>
+        </details>
+      </section>
+      <footer>
+        <a href="https://github.com/SNIGDHO652/SpeedBowled">Source on GitHub</a
+        ><a href="./lab/">Open web app →</a>
+      </footer>
+    </main>
+  </body>
+</html>

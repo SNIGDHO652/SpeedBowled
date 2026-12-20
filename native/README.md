@@ -2,7 +2,7 @@
 
 [Downloads](https://speedbowled-downloads.onrender.com) · [Build history](https://github.com/SNIGDHO652/SpeedBowled/actions/workflows/native-release.yml)
 
-OpenCV runs on the device. The app does not require a login, a Flask server or an internet connection after installation. The separate downloads page needs internet access.
+OpenCV runs on the device. The app does not require a login, a Flask server or an internet connection after installation. The [web app](https://speedbowled-downloads.onrender.com/lab/) can also run offline once its files are cached. Getting new releases requires a connection.
 
 ## Install
 
@@ -27,7 +27,7 @@ The one-metre calculation follows [app.py](../app.py). After HSV sampling, maski
 `r = 0.65 × enclosing_radius + 0.35 × sqrt(max(area, 1) / π) + 0.35`.
 The focal length in pixels is `2 × r × 1 metre / ball_diameter_metres`. The app scales it by the video-to-calibration width ratio for matching aspect ratios and rejects differences above 1%. Recalibrate after changes in zoom, lens, crop or digital stabilization.
 
-Colour, motion, shape and track continuity select ball candidates. SIFT can also estimate adjacent-frame motion. The native tracker has its own candidate scoring. Image position and apparent diameter give the 3D position. Finite differences estimate speed, acceleration and direction change. The latter includes gravity. Bounce markers are estimates. Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS can substantially distort results. Validate against a known reference before relying on the readings.
+Colour, motion, shape and track continuity select ball candidates. SIFT can also estimate adjacent-frame motion. The native tracker has its own candidate scoring. Image position and apparent diameter give the 3D position. Finite differences estimate speed, acceleration and signed horizontal swing. Swing compares the current X/depth heading with the incoming one, ignoring vertical motion. Scrub the white ball path to see measured centers and radii. Bounce markers are estimates. Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS can substantially distort results. Validate against a known reference before relying on the readings.
 
 ## Training
 
@@ -96,16 +96,17 @@ The fixture generator compares calibration against Python, makes a synthetic mov
 
 ## Releases
 
-The [workflow](../.github/workflows/native-release.yml) starts on stable version tags. Normal commits do not publish builds. For the prepared local Git repository, push the existing branch and tag together from the repository root.
+Push the branch with `git push origin main` to publish the website and lab. The [workflow](../.github/workflows/native-release.yml) builds Android and Windows only when a stable version tag is pushed. Previously released downloads keep their original behavior. Use a fresh tag when you are ready to publish native builds with the new horizontal swing formula and trajectory panel.
+
+For example, if v1.0.3 is still unused and you have pushed the intended commit on main, run the following from the repository root.
 
 ```sh
-git push --atomic origin main v1.0.0
+git tag -a v1.0.3 -m "Horizontal swing and ball path"
+git push origin v1.0.3
 ```
 
-Sign in with Git access that can push workflows and tags. If the remote has advanced, fetch and reconcile the new commits before releasing. Avoid force-pushing. Check **Actions → Native release** for both build jobs. A successful run uploads the APK, the Windows ZIP, component notices and SHA-256 checksums to GitHub Releases. Re-run failed jobs for transient failures. Use a new patch version for code fixes.
+Check **Actions → Native release** for both build jobs. The tag sets the published build version. A successful run uploads the APK, the Windows ZIP and SHA-256 checksums to GitHub Releases. Re-run failed jobs for transient failures. Use a new patch version for code fixes.
 
-For subsequent versions commit the changes, update the version in `pubspec.yaml`, then create and push a fresh tag such as `v1.0.1`. The tag sets the version displayed in published builds.
+The [Render static site](https://speedbowled-downloads.onrender.com) serves [site/](../site/) from main. It reads the public GitHub Releases API and lists stable releases with both assets in descending publication order. Each title follows the `speedbowled_v1.0.0` format. Refresh the listing to check for updates. If the request fails, the page can display a previously saved list or link to GitHub directly.
 
-The [Render static site](https://speedbowled-downloads.onrender.com) serves [site/](../site/) from main. Its initial build uses a snapshot of those public files until the folder exists on GitHub. The browser reads the public GitHub Releases API and lists stable releases with both assets in descending publication order. The title follows `speedbowled_v1.0.0`. Refresh the page to check for updates. If GitHub rate-limits the request, the page can display a previously saved list or link to GitHub directly. No release server or API key is required.
-
-The original Flask service uses the existing root `render.yaml`. The separate [static-site blueprint](../render-downloads.yaml) is available for a fresh deployment. The existing downloads site is already provisioned.
+The original Flask service uses the root `render.yaml`. The [static-site blueprint](../render-downloads.yaml) describes a separate static deployment.

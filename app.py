@@ -1965,139 +1965,27 @@ def swing_rate(
     np.ndarray,
     np.ndarray,
 ]:
-    """Calculate 3-D velocity direction-change rate in degrees/second."""
-    values = np.full(
-        len(
-            times
-        ),
-        np.nan,
-        dtype=np.float64,
-    )
-
-    valid = np.zeros(
-        len(
-            times
-        ),
-        dtype=bool,
-    )
-
-    span = (
-        velocity.span
-    )
-
-    for index in range(
-        len(
-            times
-        )
-    ):
-        left = (
-            index
-            - span
-        )
-        right = (
-            index
-            + span
-        )
-
-        if (
-            left < 0
-            or right
-            >= len(
-                times
-            )
-        ):
+    """Signed change from the incoming X/depth heading. Gravity in Y is excluded."""
+    values = np.full(len(times), np.nan, dtype=np.float64)
+    valid = np.zeros(len(times), dtype=bool)
+    span = velocity.span
+    for index in range(span, len(times) - span):
+        left, right = index - span, index + span
+        if not valid_velocity[left] or not valid_velocity[right]:
             continue
-
-        if (
-            not valid_velocity[
-                left
-            ]
-            or not valid_velocity[
-                right
-            ]
-        ):
+        delta_t = times[right] - times[left]
+        steps = np.diff(times[left : right + 1])
+        if delta_t <= EPSILON or np.any((steps <= 0) | (steps > 0.25)):
             continue
-
-        first = (
-            velocity.values[
-                left
-            ]
-        )
-
-        second = (
-            velocity.values[
-                right
-            ]
-        )
-
-        first_norm = float(
-            np.linalg.norm(
-                first
-            )
-        )
-
-        second_norm = float(
-            np.linalg.norm(
-                second
-            )
-        )
-
-        if (
-            first_norm <= 0.25
-            or second_norm <= 0.25
-        ):
+        x0, _, z0 = velocity.values[left]
+        x1, _, z1 = velocity.values[right]
+        if min(math.hypot(x0, z0), math.hypot(x1, z1)) <= 0.25:
             continue
-
-        cosine = float(
-            np.clip(
-                np.dot(
-                    first,
-                    second,
-                )
-                / (
-                    first_norm
-                    * second_norm
-                ),
-                -1.0,
-                1.0,
-            )
-        )
-
-        delta_t = (
-            times[
-                right
-            ]
-            - times[
-                left
-            ]
-        )
-
-        if delta_t <= EPSILON:
-            continue
-
-        values[
-            index
-        ] = (
-            math.degrees(
-                math.acos(
-                    cosine
-                )
-            )
-            / delta_t
-        )
-
-        valid[
-            index
-        ] = math.isfinite(
-            values[
-                index
-            ]
-        )
-
-    return (
-        values,
-        valid,
-    )
+        expected = math.atan2(x0, abs(z0))
+        observed = math.atan2(x1, abs(z1))
+        values[index] = math.degrees(observed - expected) / delta_t
+        valid[index] = math.isfinite(values[index])
+    return values, valid
 
 
 def detect_bounce_events(
@@ -3119,6 +3007,11 @@ def analyze_video(
                     swing_mask,
                 ),
             },
+            "trajectory": [
+                dict(t=float(d.time_s), x=float(d.center_x), y=float(d.center_y),
+                     r=float(d.radius_px), frame=int(d.frame_index))
+                for d in detections
+            ],
             "bounces": bounces,
             "calibration": {
                 "focal_length_px": float(
@@ -3222,7 +3115,7 @@ def analyze_video(
             "warnings": warnings,
             "definitions": {
                 "swing": (
-                    "3-D velocity direction-change rate "
+                    "Signed horizontal turn from the incoming direction (+right, -left) "
                     "in degrees per second."
                 ),
                 "bounce": (

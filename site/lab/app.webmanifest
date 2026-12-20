@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "name": "SpeedBowled · Delivery lab",
+  "short_name": "SpeedBowled",
+  "description": "Measure cricket deliveries and calibrate cameras offline.",
+  "display": "standalone",
+  "background_color": "#f4f7f3",
+  "theme_color": "#0b302e",
+  "icons": [
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

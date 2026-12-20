@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speedbowled/main.dart';
@@ -10,6 +11,26 @@ const p = Profile('id', 'Back', 1000, 7.25, 1280, 720, (
   tolerance: [10, 40, 40],
 ));
 void main() {
+  test(
+    'signed X swing ignores vertical changes and straight-line speed changes',
+    () {
+      const p = (x: 0.0, y: 1.0, z: -10.0);
+      expect(swingRate(p, (x: 0.0, y: -5.0, z: -9.0), .5), 0);
+      expect(
+        swingRate(p, (x: 10.0, y: 100.0, z: -10.0), .5),
+        closeTo(90, 1e-8),
+      );
+      expect(
+        swingRate(p, (x: -10.0, y: 100.0, z: -10.0), .5),
+        closeTo(-90, 1e-8),
+      );
+      expect(
+        swingRate((x: 2.0, y: 0.0, z: 5.0), (x: 4.0, y: 9.0, z: 10.0), .2),
+        closeTo(0, 1e-8),
+      );
+      expect(swingRate((x: 0.0, y: 20.0, z: 0.0), p, .1), isNull);
+    },
+  );
   test('profile CRUD, restart, backup and invalid data', () async {
     final temp = Directory.systemTemp.createTempSync();
     addTearDown(() => temp.deleteSync(recursive: true));

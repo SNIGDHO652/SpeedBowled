@@ -17,6 +17,14 @@ double angle(Vec a, Vec b) =>
     ) *
     180 /
     pi;
+// Signed angle relative to a straight continuation in the X/depth plane.
+double? swingRate(Vec a, Vec b, double dt) {
+  if (dt <= 0 ||
+      min(sqrt(a.x * a.x + a.z * a.z), sqrt(b.x * b.x + b.z * b.z)) <= .25)
+    return null;
+  return (atan2(b.x, b.z.abs()) - atan2(a.x, a.z.abs())) * 180 / pi / dt;
+}
+
 double median(Iterable<num> input) {
   final v = input.toList()..sort();
   return (v[v.length ~/ 2] + v[(v.length - 1) ~/ 2]) / 2;
@@ -31,6 +39,8 @@ class Report {
   final List<Bounce> events;
   final int frames, detected, refined;
   final double focal;
+  final List<Detection> path;
+  final int width, height;
   const Report(
     this.speed,
     this.acceleration,
@@ -40,6 +50,9 @@ class Report {
     this.detected,
     this.focal,
     this.refined,
+    this.path,
+    this.width,
+    this.height,
   );
   bool nearBounce(double t) => events.any((b) => (t - b.t).abs() <= .15);
   List<Sample> get clean => speed.where((s) => !nearBounce(s.t)).toList();
@@ -99,8 +112,10 @@ Report summarize(
     if (accel[i] != null) accelerations.add((t: t, value: length(accel[i]!)));
     if (continuous(i - 3, i + 3)) {
       final p = velocity[i - 3], q = velocity[i + 3];
-      if (p != null && q != null && length(p) * length(q) > 1e-12)
-        swing.add((t: t, value: angle(p, q) / (obs[i + 3].t - obs[i - 3].t)));
+      if (p != null && q != null) {
+        final rate = swingRate(p, q, obs[i + 3].t - obs[i - 3].t);
+        if (rate != null) swing.add((t: t, value: rate));
+      }
     }
     if (i < 1 ||
         fast[i] == null ||
@@ -142,5 +157,8 @@ Report summarize(
     n,
     focal,
     refined,
+    obs,
+    width,
+    height,
   );
 }

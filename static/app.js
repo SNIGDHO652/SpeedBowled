@@ -2788,9 +2788,43 @@ function renderCharts(
 }
 
 
+function drawBallTrail({trajectory, video}) {
+  $("trailCard").hidden = !trajectory?.length;
+  if (!trajectory?.length) return;
+  const canvas = $("ballTrail"), slider = $("trailSlider");
+  canvas.width = video.width;
+  canvas.height = video.height;
+  const ctx = canvas.getContext("2d");
+  slider.max = trajectory.length-1;
+  slider.value = slider.max;
+  slider.oninput = () => {
+    const index = Number(slider.value);
+    const scale = Math.max(1, canvas.width/560);
+    ctx.fillStyle = "white";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.lineWidth = scale;
+    for (let i=0; i<=index; i++) {
+      const p=trajectory[i], q=trajectory[i-1];
+      ctx.strokeStyle = i===index ? "#bc351d" : "#15837266";
+      ctx.fillStyle = i===index ? "#bc351d" : "#036259";
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.stroke();
+      if(q && p.frame===q.frame+1) {
+        ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(p.x,p.y,1.5*scale,0,Math.PI*2); ctx.fill();
+    }
+    const p=trajectory[index];
+    $("trailValue").textContent = p.t.toFixed(3)+" s  ·  Center ("+p.x.toFixed(1)+", "+p.y.toFixed(1)+") px  ·  Radius "+p.r.toFixed(2)+" px";
+  };
+  slider.oninput();
+}
+
 function renderResults(
   payload,
 ) {
+  drawBallTrail(payload);
   renderMetric(
     "speed",
     payload.summary.speed,
