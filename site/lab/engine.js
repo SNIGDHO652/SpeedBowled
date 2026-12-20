@@ -16,6 +16,9 @@ export function swing(a, b, dt) {
   return dt > 0 && angle !== null ? angle / dt : null;
 }
 
+export const needsRestitutionWarning = (e) =>
+  !Number.isFinite(e) || e < 0 || e > 1;
+
 export function profile(p) {
   const validList = (a, limits, ints) =>
     Array.isArray(a) &&

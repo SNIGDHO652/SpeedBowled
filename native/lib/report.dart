@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +52,11 @@ class ReportView extends StatelessWidget {
                 'Coefficient of restitution (e)',
                 event.restitution.toStringAsFixed(3),
               ),
+              if (needsRestitutionWarning(event.restitution))
+                note(
+                  '⚠ Coefficient of restitution is outside the expected 0–1 range. '
+                  'This may be due to insufficient sampling or video resolution.',
+                ),
               _reading('Bounce drop from pitch', '${val(event.dropPercent)}%'),
               small,
               Text(
@@ -267,12 +273,54 @@ class Trail extends StatefulWidget {
 
 class _TrailState extends State<Trail> {
   int? cursor;
+  Timer? playback;
+  @override
+  void dispose() {
+    playback?.cancel();
+    super.dispose();
+  }
+
+  void togglePlayback(int last) {
+    if (playback?.isActive == true) {
+      playback?.cancel();
+      setState(() {});
+      return;
+    }
+    setState(() => cursor = 0);
+    playback = Timer.periodic(const Duration(milliseconds: 35), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final next = (cursor ?? 0) + 1;
+      if (next >= last) {
+        timer.cancel();
+        setState(() => cursor = last);
+      } else {
+        setState(() => cursor = next);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.data, last = d.path.length - 1, index = cursor ?? last;
     final p = d.path[index];
     return panel([
-      head('Ball path'),
+      Row(
+        children: [
+          Expanded(child: head('Ball path')),
+          IconButton(
+            tooltip: playback?.isActive == true
+                ? 'Stop replay'
+                : 'Replay path',
+            onPressed: () => togglePlayback(last),
+            icon: Icon(
+              playback?.isActive == true ? Icons.stop : Icons.play_arrow,
+            ),
+          ),
+        ],
+      ),
       small,
       const Text(
         'Scrub through time to see the center and radius in the source frame.',
@@ -292,7 +340,10 @@ class _TrailState extends State<Trail> {
         max: last.toDouble(),
         divisions: last,
         label: '${p.t.toStringAsFixed(3)} s',
-        onChanged: (v) => setState(() => cursor = v.round()),
+        onChanged: (v) {
+          playback?.cancel();
+          setState(() => cursor = v.round());
+        },
       ),
       Text(
         '${p.t.toStringAsFixed(3)} s   ·   Center (${val(p.ball.x)}, ${val(p.ball.y)}) px   ·   Radius ${val(p.ball.r)} px',

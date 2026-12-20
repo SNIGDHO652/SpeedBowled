@@ -21,6 +21,7 @@ class Bounce {
 }
 
 double length(Vec v) => sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+bool needsRestitutionWarning(double e) => !e.isFinite || e < 0 || e > 1;
 Vec diff(Vec a, Vec b, double dt) =>
     (x: (b.x - a.x) / dt, y: (b.y - a.y) / dt, z: (b.z - a.z) / dt);
 
@@ -67,6 +68,36 @@ class Report {
   );
   bool nearBounce(double t) => events.any((b) => (t - b.t).abs() <= .15);
   List<Sample> get clean => speed.where((s) => !nearBounce(s.t)).toList();
+
+  String toCsv() {
+    final speeds = {for (final p in speed) p.t: p.value},
+        turns = {for (final p in turn) p.t: p.value},
+        impacts = {for (final event in events) event.t: event};
+    final rows = <String>[
+      'time_s,center_x_px,center_y_px,radius_px,speed_kmh,signed_swing_deg_s,near_bounce,track,'
+      'vertical_speed_before_mps,vertical_speed_after_mps,lateral_movement_deg,'
+      'coefficient_of_restitution,bounce_drop_pct',
+    ];
+    for (final point in path) {
+      final impact = impacts[point.t];
+      rows.add([
+        point.t,
+        point.ball.x,
+        point.ball.y,
+        point.ball.r,
+        speeds[point.t],
+        turns[point.t],
+        nearBounce(point.t) ? 1 : 0,
+        point.track,
+        impact?.verticalBefore,
+        impact?.verticalAfter,
+        impact?.lateralDeg,
+        impact?.restitution,
+        impact?.dropPercent,
+      ].map((value) => value?.toString() ?? '').join(','));
+    }
+    return rows.join('\r\n');
+  }
 }
 
 Report summarize(

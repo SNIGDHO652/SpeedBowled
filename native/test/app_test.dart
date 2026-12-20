@@ -44,6 +44,20 @@ void main() {
     expect(bounce.verticalAfter, closeTo(1, 1e-8));
     expect(bounce.restitution, closeTo(.5, 1e-8));
     expect(bounce.dropPercent, closeTo(75, 1e-8));
+    final csv = r.toCsv().split('\r\n');
+    expect(csv.length, r.path.length + 1);
+    expect(csv.first, contains('coefficient_of_restitution,bounce_drop_pct'));
+    final rows = csv.skip(1).map((line) => line.split(',')).toList();
+    expect(csv.first.split(',').length, 13);
+    expect(rows.every((row) => row.length == 13), isTrue);
+    final contact = rows.singleWhere((row) => row[8].isNotEmpty);
+    expect(double.parse(contact[10]), closeTo(45, 1e-8));
+    expect(double.parse(contact[11]), closeTo(.5, 1e-8));
+    expect(double.parse(contact[12]), closeTo(75, 1e-8));
+    expect(
+      rows.where((row) => row[8].isEmpty).every((row) => row[12].isEmpty),
+      isTrue,
+    );
     expect(r.clean, isNotEmpty);
     expect(r.clean.every((v) => (v.t - bounce.t).abs() > .15), isTrue);
     final left = delivery(side: -2, rebound: 2.5).events.single;
@@ -56,6 +70,31 @@ void main() {
     expect(delivery(split: true).events, isEmpty);
     expect(delivery(side: 0).events.single.lateralDeg, 0);
     expect(delivery(side: 0, depth: 0).events.single.lateralDeg, isNull);
+  });
+
+  test('restitution warning includes only values outside zero to one', () {
+    expect(needsRestitutionWarning(0), isFalse);
+    expect(needsRestitutionWarning(.5), isFalse);
+    expect(needsRestitutionWarning(1), isFalse);
+    expect(needsRestitutionWarning(-.01), isTrue);
+    expect(needsRestitutionWarning(1.01), isTrue);
+    expect(needsRestitutionWarning(double.nan), isTrue);
+  });
+
+  testWidgets('out-of-range restitution explains sampling and resolution', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: ReportView(delivery(rebound: 2.5))),
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('insufficient sampling or video resolution'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the report shows each bounce and the two time series', (
@@ -76,6 +115,11 @@ void main() {
     expect(find.text('0.500'), findsOneWidget);
     expect(find.text('75.0%'), findsOneWidget);
     expect(find.byType(Plot), findsNWidgets(2));
+    await tester.ensureVisible(find.byTooltip('Replay path'));
+    await tester.tap(find.byTooltip('Replay path'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.byTooltip('Stop replay'), findsOneWidget);
   });
 
   test(
@@ -164,6 +208,7 @@ void main() {
       await tester.pumpWidget(SpeedBowled(dir, const Cameras()));
       await tester.pumpAndSettle();
       expect(find.text('Delivery lab'), findsOneWidget);
+      expect(find.text('Try sample clip'), findsOneWidget);
       await tester.tap(find.text('Add camera'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enter pixels'));

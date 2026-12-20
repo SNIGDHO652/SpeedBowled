@@ -532,6 +532,15 @@ progress {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+#events .restitution-warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff0df;
+  color: var(--red);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
 #events .vertical {
   font-variant-numeric: tabular-nums;
 }

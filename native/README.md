@@ -21,6 +21,8 @@ OpenCV runs on the device. The app does not require a login, a Flask server or a
 4. Record or open a real-time clip, set a time window and analyze it. A tripod, bright light, short exposure and constant-frame-rate H.264 MP4 are good starting points. For moving backgrounds try the slower SIFT option. Inspect plots by tapping, hovering or dragging over an interval. The speed summary excludes the 0.15 seconds on either side of a likely bounce.
 5. Keep important source clips separately. In-app captures are temporary. Imported originals stay in place. File limits are 1 GiB per video, 40 MiB per photo, 64 MiB per model and 1 MiB per backup.
 
+Use **Try sample** to run the bundled practice clip without saving a camera profile. Scrub the frame preview and sample the ball's color for this run, or adjust the temporary HSV tolerances. Replay and scrub the detected path, and drag plots to inspect intervals. **Export report CSV** saves the path, speed, swing, bounce timing and bounce measurements, with bounce values on the contact row.
+
 ### Calibration and limitations
 
 The one-metre calculation follows [app.py](../app.py). After HSV sampling, masking, morphology and component selection, the measured radius in pixels is
@@ -36,6 +38,8 @@ Keep the camera level so its vertical axis lines up with gravity. A possible bou
 - **Lateral movement** is the change in horizontal heading at contact in degrees. The report shows left or right from the camera's viewpoint. If horizontal speed on either side is at most 0.25 m/s, the direction is unavailable.
 - **Coefficient of restitution (e)** is the vertical speed after contact divided by the vertical speed before contact. Both are positive magnitudes in m/s.
 - **Bounce drop from pitch** is `100 × (1 − e²)` percent. For example, if the vertical speed falls from 2 m/s to 1 m/s, e is 0.5 and the drop is 75%. A negative result means the estimated rebound speed exceeded the incoming speed.
+
+The report warns when e falls outside 0–1. This may be due to insufficient sampling or video resolution.
 
 Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS can substantially distort results. Validate against a known reference before relying on the readings.
 

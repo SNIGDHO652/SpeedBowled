@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { focalAt, parseCameras, profile, report, swing, summarize } from '../site/lab/engine.js';
+import {
+  focalAt,
+  needsRestitutionWarning,
+  parseCameras,
+  profile,
+  report,
+  swing,
+  summarize,
+} from '../site/lab/engine.js';
 
 const camera = {
   id: 'phone',
@@ -15,6 +23,12 @@ const camera = {
   tolerance: [10, 40, 40],
 };
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' vs ' + b);
+
+test('Restitution warnings appear only outside the inclusive 0–1 range', () => {
+  for (const e of [0, 0.5, 1]) assert.equal(needsRestitutionWarning(e), false);
+  for (const e of [-0.01, 1.01, NaN, Infinity])
+    assert.equal(needsRestitutionWarning(e), true);
+});
 
 test('A straight horizontal path has zero swing even while dropping and slowing', () => {
   for (const sign of [-1, 1]) {

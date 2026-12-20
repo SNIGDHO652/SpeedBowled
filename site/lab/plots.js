@@ -1,4 +1,4 @@
-import { clamp, summarize } from './engine.js';
+import { clamp, needsRestitutionWarning, summarize } from './engine.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (value, n = 1) => (Number.isFinite(value) ? value.toFixed(n) : '—');
 const signed = (x) => (x > 0.049 ? '+' + fmt(x) : fmt(x));
@@ -367,6 +367,8 @@ export function renderReport(r, name) {
     event.querySelector('.lateral').textContent =
       b.lateralDeg === null ? '—' : signed(b.lateralDeg) + '°';
     event.querySelector('.restitution').textContent = fmt(b.e, 3);
+    event.querySelector('.restitution-warning').hidden =
+      !needsRestitutionWarning(b.e);
     event.querySelector('.drop').textContent = fmt(b.dropPct) + '%';
     events.append(event);
   }

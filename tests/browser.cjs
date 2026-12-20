@@ -106,6 +106,7 @@ async function smoke(browser, url) {
     assert.ok(Math.abs(e - after / before) < 1e-8);
     assert.ok(Math.abs(drop - 100 * (1 - e * e)) < 1e-8);
     assert.equal(await page.innerText('#events .restitution'), e.toFixed(3));
+    assert.equal(await page.locator('#events .restitution-warning:not([hidden])').count(), 0);
     assert.equal(await page.innerText('#events .drop'), drop.toFixed(1) + '%');
     assert.equal(await page.innerText('#events .lateral'), '+' + lateral.toFixed(1) + '°');
     await page.setViewportSize({ width: 1280, height: 900 });

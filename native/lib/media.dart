@@ -59,6 +59,29 @@ Future<bool> exportCameras(String value) async {
   return true;
 }
 
+Future<bool> exportFile(File source, String name, String mimeType) async {
+  final extension = name.split('.').last;
+  if (Platform.isAndroid)
+    return await _files.invokeMethod<bool>('save', {
+          'source': source.path,
+          'name': name,
+          'mime': mimeType,
+        }) ??
+        false;
+  final loc = await fs.getSaveLocation(
+    suggestedName: name,
+    acceptedTypeGroups: [
+      fs.XTypeGroup(
+        label: extension.toUpperCase(),
+        extensions: [extension],
+      ),
+    ],
+  );
+  if (loc == null) return false;
+  await source.copy(loc.path);
+  return true;
+}
+
 Future<CameraDescription?> chooseLens(
   BuildContext context, {
   bool reuse = false,

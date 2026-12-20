@@ -1563,6 +1563,18 @@ function renderBounces(bounces) {
       : "Unavailable";
     const before = bounce.vertical_speed_before_mps.toFixed(2);
     const after = bounce.vertical_speed_after_mps.toFixed(2);
+    const restitution = bounce.coefficient_of_restitution;
+    const restitutionText = Number.isFinite(restitution)
+      ? restitution.toFixed(3)
+      : "—";
+    const outOfRange =
+      !Number.isFinite(restitution) || restitution < 0 || restitution > 1;
+    const warning = outOfRange
+      ? `<p class="warning-message bounce-warning" role="status">
+          ⚠ Coefficient of restitution is outside the expected 0–1 range.
+          This may be due to insufficient sampling or video resolution.
+        </p>`
+      : "";
     item.innerHTML = `
       <strong>${bounce.label} · ${bounce.time_s.toFixed(3)} s</strong>
       <span>Speed ${bounce.speed_before_kmph.toFixed(1)} → ${bounce.speed_after_kmph.toFixed(1)} km/h</span>
@@ -1570,10 +1582,11 @@ function renderBounces(bounces) {
         <dt>Lateral movement</dt>
         <dd>${lateral}</dd>
         <dt>Coefficient of restitution (e)</dt>
-        <dd>${bounce.coefficient_of_restitution.toFixed(3)}</dd>
+        <dd>${restitutionText}</dd>
         <dt>Bounce drop from pitch</dt>
         <dd>${bounce.bounce_drop_pct.toFixed(1)}%</dd>
       </dl>
+      ${warning}
       <span>Vertical speed ${before} → ${after} m/s</span>
     `;
     list.appendChild(item);

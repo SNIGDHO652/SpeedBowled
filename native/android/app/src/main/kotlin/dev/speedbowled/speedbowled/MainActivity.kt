@@ -11,6 +11,7 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
     private var backup: String? = null
+    private var sourcePath: String? = null
     private var limit = 0L
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
@@ -22,14 +23,15 @@ class MainActivity : FlutterActivity() {
                 }
                 val save = call.method == "save"
                 backup = if (save) call.argument<String>("data") else null
+                sourcePath = if (save) call.argument<String>("source") else null
                 limit = call.argument<Number>("limit")?.toLong() ?: 1048576L
                 val intent = Intent(if (save) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
-                intent.type = if (save) "application/json" else call.argument<String>("type") ?: "*/*"
+                intent.type = if (save) call.argument<String>("mime") ?: "application/json" else call.argument<String>("type") ?: "*/*"
                 intent.addCategory(Intent.CATEGORY_OPENABLE)
-                if (save) intent.putExtra(Intent.EXTRA_TITLE, "SpeedBowled-cameras.json")
+                if (save) intent.putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "SpeedBowled-cameras.json")
                 pending = reply
                 try { startActivityForResult(intent, 7091) }
-                catch (e: Exception) { pending = null; reply.error("open", e.message, null) }
+                catch (e: Exception) { pending = null; backup = null; sourcePath = null; reply.error("open", e.message, null) }
             }
     }
     @Deprecated("Activity result compatibility")
@@ -38,15 +40,24 @@ class MainActivity : FlutterActivity() {
         val reply = pending ?: return
         val uri = data?.data
         val text = backup
+        val source = sourcePath
         val maxBytes = limit
         pending = null
         backup = null
+        sourcePath = null
         if (result != Activity.RESULT_OK || uri == null) { reply.success(null); return }
         Thread {
             var copied: File? = null
             try {
                 if (text != null) {
                     requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(text.toByteArray()) }
+                    runOnUiThread { reply.success(true) }
+                } else if (source != null) {
+                    File(source).inputStream().use { input ->
+                        requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
                     runOnUiThread { reply.success(true) }
                 } else {
                     val file = File.createTempFile("sb-input-", ".bin", cacheDir)

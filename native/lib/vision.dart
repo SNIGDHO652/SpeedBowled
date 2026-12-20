@@ -49,6 +49,22 @@ Photo readPhoto(Uint8List bytes) {
   }
 }
 
+List<int> sampleColor(Photo photo, int x, int y) {
+  final bgr = cv.imdecode(photo.bytes, cv.IMREAD_COLOR);
+  try {
+    if (x < 0 || y < 0 || x >= bgr.cols || y >= bgr.rows)
+      throw const FormatException('Tap inside the video frame.');
+    final hsv = cv.cvtColor(bgr, cv.COLOR_BGR2HSV);
+    try {
+      return sample(hsv, x, y);
+    } finally {
+      hsv.dispose();
+    }
+  } finally {
+    bgr.dispose();
+  }
+}
+
 int _even(double x) {
   final n = x.floor();
   return x - n == .5 && n.isEven ? n : x.round();
@@ -217,6 +233,32 @@ Movie inspect(String path) {
       if (!ok)
         throw const FormatException('Cannot decode this clip. Try H.264 MP4.');
       return (preview: photoOf(frame), fps: fps, count: total.round());
+    } finally {
+      frame.dispose();
+    }
+  } finally {
+    cap.dispose();
+  }
+}
+
+Photo frameAt(String path, double seconds) {
+  final cap = cv.VideoCapture.fromFile(path);
+  try {
+    final fps = cap.get(cv.CAP_PROP_FPS),
+        total = cap.get(cv.CAP_PROP_FRAME_COUNT);
+    if (!cap.isOpened ||
+        !(fps > 0 && fps <= 1000) ||
+        !total.isFinite ||
+        total < 1 ||
+        !seconds.isFinite ||
+        seconds < 0)
+      throw const FormatException('Cannot seek to this video frame.');
+    final index = min((seconds * fps).round(), total.round() - 1);
+    cap.set(cv.CAP_PROP_POS_FRAMES, index.toDouble());
+    final (ok, frame) = cap.read();
+    try {
+      if (!ok) throw const FormatException('Cannot decode this video frame.');
+      return photoOf(frame);
     } finally {
       frame.dispose();
     }

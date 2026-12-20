@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'design.dart';
@@ -13,6 +15,15 @@ import 'vision.dart';
 const version = String.fromEnvironment(
   'SPEEDBOWLED_VERSION',
   defaultValue: '1.0.0',
+);
+const sampleProfile = Profile(
+  'sample-camera',
+  'Sample camera',
+  1450,
+  7.25,
+  960,
+  540,
+  (hsv: [2, 211, 222], tolerance: [8, 46, 47]),
 );
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,14 +104,39 @@ class _HomeState extends State<Home> {
   Movie? movie;
   Report? report;
   final from = TextEditingController(text: '0'), to = TextEditingController();
+  final toleranceFields = List.generate(3, (_) => TextEditingController());
+  List<int> runHsv = [0, 220, 190];
+  Photo? previewFrame;
+  double previewTime = 0, previewSelection = 0;
+  bool sampling = false;
+  Profile? demoProfile;
   File? cancel;
   String? problem;
+  Profile? get activeProfile => demoProfile ?? cams.active;
+
+  @override
+  void initState() {
+    super.initState();
+    useRunProfile(cams.active);
+  }
+
   @override
   void dispose() {
     from.dispose();
     to.dispose();
+    for (final field in toleranceFields) {
+      field.dispose();
+    }
     media?.clean();
     super.dispose();
+  }
+
+  void useRunProfile(Profile? profile) {
+    if (profile == null) return;
+    runHsv = List<int>.of(profile.rule.hsv);
+    for (int i = 0; i < toleranceFields.length; i++) {
+      toleranceFields[i].text = profile.rule.tolerance[i].toString();
+    }
   }
 
   Future<void> guard(Future<void> Function() fn) async {
@@ -138,6 +174,8 @@ class _HomeState extends State<Home> {
     );
     if (p != null) {
       await store(cams.save(p));
+      demoProfile = null;
+      useRunProfile(p);
       tab = 0;
     }
   });
@@ -200,6 +238,12 @@ class _HomeState extends State<Home> {
       media = f;
       movie = v;
       report = null;
+      previewFrame = v.preview;
+      previewTime = 0;
+      previewSelection = 0;
+      sampling = false;
+      demoProfile = null;
+      useRunProfile(cams.active);
       from.text = '0';
       to.text = (v.count / v.fps).toStringAsFixed(5);
     } catch (_) {
@@ -207,8 +251,89 @@ class _HomeState extends State<Home> {
       rethrow;
     }
   });
+  void loadSample() => guard(() async {
+    final bytes = await rootBundle.load('assets/example.webm');
+    final directory = await getTemporaryDirectory();
+    final file = File(
+      '${directory.path}/speedbowled-sample-${DateTime.now().microsecondsSinceEpoch}.webm',
+    );
+    final sample = Media(file.path, true);
+    try {
+      final data = bytes.buffer.asUint8List(
+        bytes.offsetInBytes,
+        bytes.lengthInBytes,
+      );
+      await file.writeAsBytes(data, flush: true);
+      final v = await Isolate.run(() => inspect(file.path));
+      await media?.clean();
+      media = sample;
+      movie = v;
+      previewFrame = v.preview;
+      previewTime = 0;
+      previewSelection = 0;
+      sampling = false;
+      demoProfile = sampleProfile;
+      useRunProfile(sampleProfile);
+      report = null;
+      from.text = '0';
+      to.text = (v.count / v.fps).toStringAsFixed(5);
+    } catch (_) {
+      await sample.clean();
+      rethrow;
+    }
+  });
+  void seekPreview(double seconds) => guard(() async {
+    final path = media?.path;
+    if (path == null) return;
+    try {
+      final frame = seconds == 0
+          ? movie!.preview
+          : await Isolate.run(() => frameAt(path, seconds));
+      previewFrame = frame;
+      previewTime = seconds;
+      previewSelection = seconds;
+      sampling = false;
+    } catch (_) {
+      previewSelection = previewTime;
+      rethrow;
+    }
+  });
+  void sampleAt(Offset position, double width) => guard(() async {
+    final frame = previewFrame;
+    if (!sampling || frame == null) return;
+    final x = (position.dx * frame.width / width)
+        .round()
+        .clamp(0, frame.width - 1)
+        .toInt();
+    final y = (position.dy * frame.width / width)
+        .round()
+        .clamp(0, frame.height - 1)
+        .toInt();
+    runHsv = await Isolate.run(() => sampleColor(frame, x, y));
+    sampling = false;
+    report = null;
+    if (mounted) tell(context, 'Sampled HSV ${runHsv.join(' / ')} for this run.');
+  });
+  void exportCsv() => guard(() async {
+    final current = report;
+    if (current == null) return;
+    final directory = await getTemporaryDirectory();
+    final file = File(
+      '${directory.path}/speedbowled-delivery-${DateTime.now().microsecondsSinceEpoch}.csv',
+    );
+    try {
+      await file.writeAsString(current.toCsv(), flush: true);
+      if (await exportFile(file, 'speedbowled-delivery.csv', 'text/csv') &&
+          mounted)
+        tell(context, 'Delivery CSV exported.');
+    } finally {
+      if (await file.exists()) await file.delete();
+    }
+  });
   void compute() => guard(() async {
-    var profile = cams.active!;
+    var profile = activeProfile;
+    if (profile == null)
+      throw const FormatException('Choose or add a camera profile first.');
     final start = double.tryParse(from.text.trim()),
         end = double.tryParse(to.text.trim()),
         clip = movie!;
@@ -225,8 +350,20 @@ class _HomeState extends State<Home> {
         'width': clip.preview.width,
         'height': clip.preview.height,
       });
-      await store(cams.save(profile));
+      if (demoProfile == null) await store(cams.save(profile));
     }
+    final tolerances = <double>[];
+    for (final field in toleranceFields) {
+      final value = double.tryParse(field.text.trim());
+      if (value == null || !value.isFinite || value < 0 || value > 100)
+        throw const FormatException('Use HSV tolerances from 0 to 100%.');
+      tolerances.add(value);
+    }
+    profile = Profile.from({
+      ...profile.toJson(),
+      'hsv': runHsv,
+      'tolerance': tolerances,
+    });
     final job = (
       path: media!.path,
       profile: profile,
@@ -256,7 +393,7 @@ class _HomeState extends State<Home> {
     }
   });
   Widget analysis() {
-    final p = cams.active, v = movie;
+    final p = activeProfile, v = movie, image = previewFrame ?? movie?.preview;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -273,6 +410,12 @@ class _HomeState extends State<Home> {
               icon: const Icon(Icons.add_a_photo_outlined),
               label: const Text('Add camera'),
             ),
+            gap,
+            OutlinedButton.icon(
+              onPressed: loadSample,
+              icon: const Icon(Icons.play_circle_outline),
+              label: const Text('Try sample clip'),
+            ),
           ]),
           gap,
           OutlinedButton(
@@ -283,36 +426,59 @@ class _HomeState extends State<Home> {
           panel([
             label('01    CAMERA'),
             small,
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButton<String>(
-                    value: p.id,
-                    isExpanded: true,
-                    items: [
-                      for (final q in cams.list)
-                        DropdownMenuItem(
-                          value: q.id,
-                          child: Text(q.name, overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    onChanged: (id) {
-                      if (id != null) guard(() => store(cams.choose(id)));
-                    },
+            if (demoProfile != null) ...[
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Sample camera · practice clip only'),
                   ),
-                ),
-                IconButton(
-                  onPressed: () => edit(p),
-                  tooltip: 'Edit camera',
-                  icon: const Icon(Icons.tune),
-                ),
-                IconButton(
-                  onPressed: () => edit(),
-                  tooltip: 'Add camera',
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-            ),
+                  if (cams.active != null)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        demoProfile = null;
+                        useRunProfile(cams.active);
+                        report = null;
+                      }),
+                      child: const Text('Use saved camera'),
+                    ),
+                ],
+              ),
+            ] else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButton<String>(
+                      value: p.id,
+                      isExpanded: true,
+                      items: [
+                        for (final q in cams.list)
+                          DropdownMenuItem(
+                            value: q.id,
+                            child: Text(q.name, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (id) {
+                        if (id != null)
+                          guard(() async {
+                            await store(cams.choose(id));
+                            useRunProfile(cams.active);
+                          });
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => edit(p),
+                    tooltip: 'Edit camera',
+                    icon: const Icon(Icons.tune),
+                  ),
+                  IconButton(
+                    onPressed: () => edit(),
+                    tooltip: 'Add camera',
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+            ],
             Text(
               '${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm',
             ),
@@ -342,14 +508,91 @@ class _HomeState extends State<Home> {
                 icon: const Icon(Icons.folder_open),
                 label: const Text('Open video'),
               ),
+              OutlinedButton.icon(
+                onPressed: loadSample,
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Try sample'),
+              ),
             ]),
-            if (v != null) ...[
+            if (v != null && image != null) ...[
               gap,
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 240),
-                  child: Image.memory(v.preview.bytes, fit: BoxFit.contain),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = min(
+                    constraints.maxWidth,
+                    240 * image.width / image.height,
+                  ).toDouble();
+                  return Center(
+                    child: SizedBox(
+                      width: width,
+                      child: GestureDetector(
+                        onTapUp: sampling
+                            ? (event) => sampleAt(event.localPosition, width)
+                            : null,
+                        child: AspectRatio(
+                          aspectRatio: image.width / image.height,
+                          child: Image.memory(image.bytes, fit: BoxFit.contain),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Slider(
+                value: previewSelection.clamp(
+                  0,
+                  max(0.0, (v.count - 1) / v.fps),
+                ).toDouble(),
+                max: max(0.001, (v.count - 1) / v.fps).toDouble(),
+                label: '${previewTime.toStringAsFixed(3)} s',
+                onChanged: (time) => setState(() => previewSelection = time),
+                onChangeEnd: seekPreview,
+              ),
+              Text(
+                'Frame ${previewTime.toStringAsFixed(3)} s · tap the image to sample its color',
+                textAlign: TextAlign.center,
+              ),
+              gap,
+              actions([
+                OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                    sampling = !sampling;
+                  }),
+                  icon: const Icon(Icons.colorize),
+                  label: Text(
+                    sampling ? 'Cancel color sample' : 'Sample ball color',
+                  ),
                 ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      useRunProfile(p);
+                      sampling = false;
+                    });
+                  },
+                  child: const Text('Use camera color'),
+                ),
+              ]),
+              if (sampling)
+                const Text(
+                  'Tap the center of the ball in the frame above. This color is used for this analysis only.',
+                ),
+              Text('Run HSV: ${runHsv.join(' / ')}'),
+              const Text('Tracking tolerance (%)'),
+              Row(
+                children: [
+                  for (int i = 0; i < toleranceFields.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: field(
+                        toleranceFields[i],
+                        ['Hue', 'Sat.', 'Value'][i],
+                        unit: '%',
+                        changed: invalidate,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               small,
               Text(
@@ -399,6 +642,11 @@ class _HomeState extends State<Home> {
                     await media?.clean();
                     movie = null;
                     media = null;
+                    previewFrame = null;
+                    previewTime = 0;
+                    previewSelection = 0;
+                    demoProfile = null;
+                    sampling = false;
                     report = null;
                   }),
                   child: const Text('Clear video'),
@@ -412,6 +660,12 @@ class _HomeState extends State<Home> {
             ],
           ]),
           if (report != null) ...[
+            gap,
+            OutlinedButton.icon(
+              onPressed: exportCsv,
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Export report CSV'),
+            ),
             gap,
             ReportView(report!, key: ObjectKey(report)),
           ],
@@ -460,6 +714,8 @@ class _HomeState extends State<Home> {
             FilledButton.tonal(
               onPressed: () => guard(() async {
                 await store(cams.choose(p.id));
+                demoProfile = null;
+                useRunProfile(p);
                 tab = 0;
               }),
               child: const Text('Use camera'),

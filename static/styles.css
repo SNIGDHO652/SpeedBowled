@@ -860,6 +860,11 @@ footer {
   line-height: 1.5;
 }
 
+.bounce-warning {
+  margin: 8px 0 0;
+  color: #ffd5a5;
+}
+
 .quality-strip {
   margin-top: 12px;
   overflow: hidden;
