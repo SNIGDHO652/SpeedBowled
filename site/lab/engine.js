@@ -3,18 +3,17 @@ export const clamp = (x, low, high) => Math.max(low, Math.min(x, high));
 const length = (v) => Math.hypot(v.x, v.y, v.z);
 const change = (a, b, dt) => ({ x: (b.x - a.x) / dt, y: (b.y - a.y) / dt, z: (b.z - a.z) / dt });
 const degrees = 180 / Math.PI;
-export function median(values) {
-  const sorted = [...values].sort((a, b) => a - b),
-    n = sorted.length;
-  return (sorted[(n - 1) >> 1] + sorted[n >> 1]) / 2;
+// Use unsigned forward distance for both camera orientations. A heading
+// is unreliable when the motion is almost entirely vertical.
+function headingChange(a, b) {
+  if (!a || !b || Math.min(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z)) <= 0.25)
+    return null;
+  return (Math.atan2(b.x, Math.abs(b.z)) - Math.atan2(a.x, Math.abs(a.z))) * degrees;
 }
 
-// Compare the observed horizontal heading with a straight continuation of the
-// incoming velocity. Use unsigned forward distance for both camera orientations.
 export function swing(a, b, dt) {
-  if (!(dt > 0) || !a || !b || Math.min(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z)) <= 0.25)
-    return null;
-  return ((Math.atan2(b.x, Math.abs(b.z)) - Math.atan2(a.x, Math.abs(a.z))) * degrees) / dt;
+  const angle = headingChange(a, b);
+  return dt > 0 && angle !== null ? angle / dt : null;
 }
 
 export function profile(p) {
@@ -87,15 +86,14 @@ export function report(points, frames, w, h, cam) {
   const rows = points.map((p) => ({
     ...p,
     speed: null,
-    accel: null,
     swing: null,
     nearBounce: false,
   }));
   const continuous = (a, b) => {
-    if (a < 0 || b >= n || points[a].track !== points[b].track) return false;
+    if (a < 0 || b >= n) return false;
     for (let k = a + 1; k <= b; k++) {
       const dt = points[k].t - points[k - 1].t;
-      if (!(dt > 0 && dt <= 0.25)) return false;
+      if (points[k].track !== points[a].track || !(dt > 0 && dt <= 0.25)) return false;
     }
     return true;
   };
@@ -104,73 +102,46 @@ export function report(points, frames, w, h, cam) {
     const scale = cam.diameterCm / 200 / p.r;
     return { x: (p.x - w / 2) * scale, y: (p.y - h / 2) * scale, z: f * scale };
   });
-  function derivative(v, d) {
-    return v.map((x, i) =>
-      x && continuous(i - d, i + d) && v[i - d] && v[i + d]
-        ? change(v[i - d], v[i + d], points[i + d].t - points[i - d].t)
-        : null,
-    );
-  }
-  const v = derivative(positions, 3),
-    acceleration = derivative(v, 3),
-    fast = derivative(positions, 1);
-  const changes = [],
-    bounces = [];
-  // Depth estimates magnify radius noise. A short, sharp reversal from down
-  // to up in camera-space Y can survive when that noise obscures a 3D outlier.
-  function verticalImpact(i) {
-    if (!continuous(i - 2, i + 2)) return null;
-    const [a, b, c] = [i - 2, i, i + 2].map((j) => positions[j]);
-    if (!a || !b || !c) return null;
-    const before = points[i].t - points[i - 2].t,
-      after = points[i + 2].t - points[i].t;
-    const incoming = (b.y - a.y) / before,
-      outgoing = (c.y - b.y) / after;
-    // A sudden depth jump alone (often a one-pixel change in radius) is
-    // insufficient evidence of ground contact. Require a vertical reversal.
-    if (incoming <= 0.25 || outgoing >= -0.25) return null;
-    const sharp =
-      incoming > 0.5 &&
-      outgoing < -0.5 &&
-      (2 * (incoming - outgoing)) / (before + after) > 30 &&
-      points[i].y >= points[i - 1].y &&
-      points[i].y >= points[i + 1].y;
-    return { sharp };
-  }
+  const velocity = positions.map((p, i) =>
+    p && continuous(i - 3, i + 3) && positions[i - 3] && positions[i + 3]
+      ? change(positions[i - 3], positions[i + 3], points[i + 3].t - points[i - 3].t)
+      : null,
+  );
+  const bounces = [];
   rows.forEach((p, i) => {
-    if (v[i]) p.speed = 3.6 * length(v[i]);
-    if (acceleration[i]) p.accel = length(acceleration[i]);
+    if (velocity[i]) p.speed = 3.6 * length(velocity[i]);
     if (continuous(i - 3, i + 3))
-      p.swing = swing(v[i - 3], v[i + 3], points[i + 3].t - points[i - 3].t);
-    const a = fast[i - 1],
-      b = fast[i];
-    if (!a || !b || !continuous(i - 1, i) || Math.min(length(a), length(b)) <= 0.25) return;
-    const angle =
-      degrees *
-      Math.acos(clamp((a.x * b.x + a.y * b.y + a.z * b.z) / (length(a) * length(b)), -1, 1));
-    changes.push({
+      p.swing = swing(velocity[i - 3], velocity[i + 3], points[i + 3].t - points[i - 3].t);
+
+    // Y increases down the image. Estimate each side separately so a velocity
+    // spanning the contact cannot average away the reversal.
+    if (!continuous(i - 2, i + 2)) return;
+    const contact = positions[i];
+    if (!contact || !positions[i - 2] || !positions[i - 1] || !positions[i + 1] || !positions[i + 2])
+      return;
+    if (contact.y < positions[i - 1].y || contact.y < positions[i + 1].y) return;
+    const before = change(positions[i - 2], contact, p.t - points[i - 2].t),
+      after = change(contact, positions[i + 2], points[i + 2].t - p.t);
+    if (!(before.y > 0.25 && after.y < -0.25)) return;
+    const e = -after.y / before.y;
+    const bounce = {
+      index: i,
       t: p.t,
-      impact: verticalImpact(i),
-      rate: length(change(a, b, p.t - points[i - 1].t)),
-      angle,
-    });
+      track: p.track,
+      verticalBefore: before.y,
+      verticalAfter: -after.y,
+      lateralDeg: headingChange(before, after),
+      e,
+      dropPct: 100 * (1 - e * e),
+    };
+    // Keep the strongest vertical reversal when neighboring samples flag one impact.
+    const last = bounces.at(-1);
+    if (last && p.track === last.track && p.t - last.t <= 0.12) {
+      if (before.y - after.y > last.verticalBefore + last.verticalAfter)
+        bounces[bounces.length - 1] = bounce;
+    } else bounces.push(bounce);
   });
-  if (changes.length > 1) {
-    const mid = median(changes.map((c) => c.rate));
-    const limit = Math.max(
-      30,
-      mid + 5 * 1.4826 * median(changes.map((c) => Math.abs(c.rate - mid))),
-    );
-    for (const c of changes) {
-      if (!c.impact) continue;
-      const outlier = c.rate >= limit && (c.angle >= 8 || c.rate >= 1.5 * limit);
-      if (!c.impact.sharp && !outlier) continue;
-      const last = bounces.at(-1);
-      if (last && c.t - last.t <= 0.12) {
-        if (c.rate > last.rate) bounces[bounces.length - 1] = c;
-      } else bounces.push(c);
-    }
-    for (const p of rows) p.nearBounce = bounces.some((b) => Math.abs(p.t - b.t) <= 0.15);
-  }
+  for (const p of rows)
+    p.nearBounce = bounces.some((b) => b.track === p.track && Math.abs(p.t - b.t) <= 0.15);
   return { rows, frames, w, h, f, bounces };
 }

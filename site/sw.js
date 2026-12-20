@@ -1,6 +1,6 @@
 // Bump the revision with any public file change. Install atomically so partial
 // downloads never replace a working offline build. User videos are never cached.
-const revision = 'speedbowled-static-2026-12-20-2';
+const revision = 'speedbowled-static-2026-12-20-3';
 const files = [
   './',
   'app.js',

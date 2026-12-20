@@ -78,9 +78,12 @@ async function smoke(browser, url) {
     const saved = JSON.parse(require('node:fs').readFileSync(await boundBackup.path()));
     assert.equal(saved.cameras[0].width, 960);
     assert.equal(saved.cameras[0].height, 540);
-    assert.equal(await page.locator('.metric').count(), 3);
+    assert.equal(await page.locator('.metric').count(), 2);
+    assert.deepEqual(await page.locator('.metric h3').allTextContents(), ['Speed', 'Horizontal swing']);
     assert.equal(await page.locator('#events button').count(), 1);
     assert.match(await page.innerText('#events'), /0\.850 s/);
+    await page.click('#events button');
+    assert.equal(await page.innerText('#stamp'), '0.850 s');
     await fitted();
     const time = page.locator('#time');
     await time.press('Home');
@@ -89,8 +92,22 @@ async function smoke(browser, url) {
     assert.match(await page.innerText('#stamp'), /^1\.18/);
     const csv = await download('csv');
     const contents = require('node:fs').readFileSync(await csv.path(), 'utf8');
-    assert.match(contents, /radius_px,.*signed_swing_deg_s/);
-    assert.equal(contents.trim().split(/\r?\n/).length, 73);
+    const [header, ...data] = contents.trim().split(/\r?\n/);
+    assert.equal(header,
+      'time_s,center_x_px,center_y_px,radius_px,speed_kmh,signed_swing_deg_s,near_bounce,track,' +
+        'vertical_speed_before_mps,vertical_speed_after_mps,lateral_movement_deg,' +
+        'coefficient_of_restitution,bounce_drop_pct');
+    assert.equal(data.length, 72);
+    const contacts = data.map((line) => line.split(',')).filter((row) => row[8] !== '');
+    assert.equal(contacts.length, 1);
+    assert.equal(Number(contacts[0][0]).toFixed(3), '0.850');
+    const [before, after, lateral, e, drop] = contacts[0].slice(8).map(Number);
+    assert.ok(before > after && after > 0);
+    assert.ok(Math.abs(e - after / before) < 1e-8);
+    assert.ok(Math.abs(drop - 100 * (1 - e * e)) < 1e-8);
+    assert.equal(await page.innerText('#events .restitution'), e.toFixed(3));
+    assert.equal(await page.innerText('#events .drop'), drop.toFixed(1) + '%');
+    assert.equal(await page.innerText('#events .lateral'), '+' + lateral.toFixed(1) + '°');
     await page.setViewportSize({ width: 1280, height: 900 });
     await fitted();
     await page.click('.brand');

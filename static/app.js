@@ -1545,60 +1545,38 @@ function renderWarnings(
 }
 
 
-function renderBounces(
-  bounces,
-) {
-  const summary =
-    $("bounceSummary");
+function renderBounces(bounces) {
+  const list = $("bounceList");
+  list.replaceChildren();
+  $("bounceSummary").hidden = false;
+  $("bounceCount").textContent = String(bounces.length);
+  $("bounceSummaryTitle").textContent = bounces.length
+    ? "Changes at impact"
+    : "No bounce detected";
 
-  const list =
-    $("bounceList");
-
-  list.innerHTML =
-    "";
-
-  $("bounceCount").textContent =
-    String(
-      bounces.length,
-    );
-
-  $("bounceSummaryTitle").textContent =
-    bounces.length === 1
-      ? "1 bounce / abrupt change detected"
-      : `${bounces.length} bounce / abrupt changes detected`;
-
-  if (!bounces.length) {
-    summary.hidden =
-      true;
-
-    return;
-  }
-
-  summary.hidden =
-    false;
-
-  for (
-    const bounce
-    of bounces
-  ) {
-    const item =
-      document.createElement(
-        "div",
-      );
-
-    item.className =
-      "bounce-item";
-
+  for (const bounce of bounces) {
+    const item = document.createElement("article");
+    item.className = "bounce-item";
+    const turn = bounce.lateral_movement_deg;
+    const lateral = Number.isFinite(turn)
+      ? `${turn > 0 ? "+" : ""}${turn.toFixed(2)}°`
+      : "Unavailable";
+    const before = bounce.vertical_speed_before_mps.toFixed(2);
+    const after = bounce.vertical_speed_after_mps.toFixed(2);
     item.innerHTML = `
-      <strong>${bounce.label}</strong>
-      <span>${bounce.time_s.toFixed(3)} s</span>
-      <span>${bounce.angle_deg.toFixed(1)}° direction change</span>
-      <span>${bounce.speed_before_kmph.toFixed(1)} → ${bounce.speed_after_kmph.toFixed(1)} km/h</span>
+      <strong>${bounce.label} · ${bounce.time_s.toFixed(3)} s</strong>
+      <span>Speed ${bounce.speed_before_kmph.toFixed(1)} → ${bounce.speed_after_kmph.toFixed(1)} km/h</span>
+      <dl>
+        <dt>Lateral movement</dt>
+        <dd>${lateral}</dd>
+        <dt>Coefficient of restitution (e)</dt>
+        <dd>${bounce.coefficient_of_restitution.toFixed(3)}</dd>
+        <dt>Bounce drop from pitch</dt>
+        <dd>${bounce.bounce_drop_pct.toFixed(1)}%</dd>
+      </dl>
+      <span>Vertical speed ${before} → ${after} m/s</span>
     `;
-
-    list.appendChild(
-      item,
-    );
+    list.appendChild(item);
   }
 }
 
@@ -2782,15 +2760,6 @@ function renderCharts(
   );
 
   configureChart(
-    $("accelerationChart"),
-    series.acceleration,
-    "m/s²",
-    state.bounces,
-    "accelerationRangeReadout",
-    false,
-  );
-
-  configureChart(
     $("swingChart"),
     series.swing,
     "°/s",
@@ -2845,12 +2814,6 @@ function renderResults(
   );
 
   renderMetric(
-    "acceleration",
-    payload.summary.acceleration,
-    2,
-  );
-
-  renderMetric(
     "swing",
     payload.summary.swing,
     1,
@@ -2885,9 +2848,9 @@ function renderResults(
       payload.quality.speed_samples_excluded_near_bounces,
     );
 
-  $("qualityAccelerationSamples").textContent =
+  $("qualitySwingSamples").textContent =
     String(
-      payload.quality.acceleration_summary_frames,
+      payload.quality.swing_summary_frames,
     );
 
   $("qualityFocal").textContent =
@@ -3242,11 +3205,6 @@ attachChartInteraction(
 );
 
 attachChartInteraction(
-  $("accelerationChart"),
-  $("accelerationChartTooltip"),
-);
-
-attachChartInteraction(
   $("swingChart"),
   $("swingChartTooltip"),
 );
@@ -3259,10 +3217,6 @@ window.addEventListener(
     ) {
       redrawChart(
         $("speedChart"),
-      );
-
-      redrawChart(
-        $("accelerationChart"),
       );
 
       redrawChart(

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07110d">
   <meta
     name="description"
-    content="Speedbowled measures bowling speed, acceleration, swing and bounce events from a calibrated camera."
+    content="Speedbowled measures bowling speed, swing and bounce from a calibrated camera."
   >
   <title>Speedbowled — Bowling Speed Lab</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
@@ -47,15 +47,15 @@
 
         <p>
           Calibrate once from 1 metre, pick your ball colour, then record a
-          delivery. Speedbowled reconstructs the ball in 3-D and charts speed,
-          acceleration, swing-rate and detected bounce events.
+          delivery. Speedbowled tracks the ball in 3-D, charts speed and swing,
+          and measures how each bounce changes the ball’s direction and vertical speed.
         </p>
 
         <div class="hero-pills">
           <span>⚡ No radar gun</span>
           <span>◎ Colour-aware tracking</span>
           <span>↗ 3-D pinhole motion</span>
-          <span>◆ Bounce detection</span>
+          <span>◆ Bounce analysis</span>
         </div>
       </div>
 
@@ -112,9 +112,8 @@
         <div>
           <h3>Inspect every delivery</h3>
           <p>
-            View speed, acceleration and horizontal swing. Detected
-            bounces are marked directly on the graphs and excluded from
-            speed summary statistics around the impact.
+            Inspect speed and horizontal swing. At each bounce, check the lateral
+            movement, coefficient of restitution and percentage drop from the pitch.
           </p>
         </div>
       </article>
@@ -560,7 +559,7 @@
         <div id="bounceSummary" class="bounce-summary" hidden>
           <div class="bounce-summary-heading">
             <div>
-              <span class="section-kicker">BOUNCE EVENTS</span>
+              <span class="section-kicker">BOUNCE ANALYSIS</span>
               <h3 id="bounceSummaryTitle">Detected bounces</h3>
             </div>
 
@@ -568,9 +567,14 @@
           </div>
 
           <div id="bounceList" class="bounce-list"></div>
+          <p class="bounce-help">
+            Lateral movement is the horizontal turn (+ right, − left).
+            Divide vertical speed after impact by vertical speed before impact to get e.
+            Bounce drop is 100 × (1 − e²)%.
+          </p>
         </div>
 
-        <div class="metric-grid metric-grid-three">
+        <div class="metric-grid">
           <article class="metric-card speed">
             <div class="metric-title">
               <span>⚡</span>
@@ -594,28 +598,6 @@
 
             <div class="metric-note">
               Bounce-adjacent velocities excluded
-            </div>
-          </article>
-
-          <article class="metric-card acceleration">
-            <div class="metric-title">
-              <span>↗</span>
-              Acceleration
-            </div>
-
-            <strong class="metric-main" id="accelerationAvg">—</strong>
-            <div class="metric-unit">m/s² average</div>
-
-            <div class="metric-range">
-              <span>
-                MIN
-                <b id="accelerationMin">—</b>
-              </span>
-
-              <span>
-                MAX
-                <b id="accelerationMax">—</b>
-              </span>
             </div>
           </article>
 
@@ -680,32 +662,6 @@
           <article class="chart-card">
             <div class="chart-heading">
               <div>
-                <span>ACCELERATION</span>
-                <h3>Acceleration variation</h3>
-              </div>
-
-              <strong>m/s²</strong>
-            </div>
-
-            <div class="chart-canvas-wrap">
-              <canvas id="accelerationChart"></canvas>
-              <div
-                class="chart-tooltip"
-                id="accelerationChartTooltip"
-                hidden
-              ></div>
-              <div
-                class="chart-range-readout"
-                id="accelerationRangeReadout"
-              >
-                Drag across the graph to inspect an interval.
-              </div>
-            </div>
-          </article>
-
-          <article class="chart-card chart-card-wide">
-            <div class="chart-heading">
-              <div>
                 <span>SWING</span>
                 <h3>Horizontal swing</h3>
               </div>
@@ -745,8 +701,8 @@
           </div>
 
           <div>
-            <span>Acceleration samples</span>
-            <strong id="qualityAccelerationSamples">—</strong>
+            <span>Swing samples</span>
+            <strong id="qualitySwingSamples">—</strong>
           </div>
 
           <div>

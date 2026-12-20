@@ -5,12 +5,79 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speedbowled/main.dart';
 import 'package:speedbowled/metrics.dart';
 import 'package:speedbowled/profiles.dart';
+import 'package:speedbowled/report.dart';
 
 const p = Profile('id', 'Back', 1000, 7.25, 1280, 720, (
   hsv: [0, 220, 190],
   tolerance: [10, 40, 40],
 ));
+
+// Project a known 3D trajectory into the camera. Unequal time steps on
+// either side of contact check that speeds use the actual elapsed time.
+Report delivery({
+  double side = 2,
+  double depth = 2,
+  double rebound = 1,
+  bool split = false,
+}) {
+  final path = List<Detection>.generate(41, (i) {
+    final dt = (i - 20) / (i < 20 ? 60 : 48);
+    final z = 5 + depth * dt;
+    final x = dt <= 0 ? 0.0 : side * dt;
+    final y = dt <= 0 ? 2 * dt : -rebound * dt;
+    return (
+      t: 1 + dt,
+      track: split && i > 20 ? 1 : 0,
+      ball: (x: 320 + x * 1000 / z, y: 180 + y * 1000 / z, r: 36.25 / z),
+    );
+  });
+  return summarize(path, path.length, 640, 360, 1000, 7.25);
+}
+
 void main() {
+  test('a bounce uses separate incoming and outgoing velocities', () {
+    final r = delivery();
+    final bounce = r.events.single;
+    expect(bounce.t, 1);
+    expect(bounce.lateralDeg, closeTo(45, 1e-8));
+    expect(bounce.verticalBefore, closeTo(2, 1e-8));
+    expect(bounce.verticalAfter, closeTo(1, 1e-8));
+    expect(bounce.restitution, closeTo(.5, 1e-8));
+    expect(bounce.dropPercent, closeTo(75, 1e-8));
+    expect(r.clean, isNotEmpty);
+    expect(r.clean.every((v) => (v.t - bounce.t).abs() > .15), isTrue);
+    final left = delivery(side: -2, rebound: 2.5).events.single;
+    expect(left.lateralDeg, closeTo(-45, 1e-8));
+    expect(left.dropPercent, closeTo(-56.25, 1e-8));
+  });
+
+  test('a turn alone or a break in the track cannot mark a bounce', () {
+    expect(delivery(rebound: -1).events, isEmpty);
+    expect(delivery(split: true).events, isEmpty);
+    expect(delivery(side: 0).events.single.lateralDeg, 0);
+    expect(delivery(side: 0, depth: 0).events.single.lateralDeg, isNull);
+  });
+
+  testWidgets('the report shows each bounce and the two time series', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 288,
+            child: SingleChildScrollView(child: ReportView(delivery())),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Bounce analysis'), findsOneWidget);
+    expect(find.text('45.0° right'), findsOneWidget);
+    expect(find.text('0.500'), findsOneWidget);
+    expect(find.text('75.0%'), findsOneWidget);
+    expect(find.byType(Plot), findsNWidgets(2));
+  });
+
   test(
     'signed X swing ignores vertical changes and straight-line speed changes',
     () {

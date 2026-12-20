@@ -4,25 +4,37 @@ typedef Vec = ({double x, double y, double z});
 typedef Circle = ({double x, double y, double r});
 typedef Sample = ({double t, double value});
 typedef Detection = ({double t, Circle ball, int track});
-typedef Bounce = ({double t, double rate, double angle});
+
+class Bounce {
+  final double t, verticalBefore, verticalAfter;
+  final int track;
+  final double? lateralDeg;
+
+  Bounce(this.t, this.track, Vec incoming, Vec outgoing)
+    : verticalBefore = incoming.y.abs(),
+      verticalAfter = outgoing.y.abs(),
+      lateralDeg = horizontalChange(incoming, outgoing);
+
+  double get restitution => verticalAfter / verticalBefore;
+  double get dropPercent => 100 * (1 - restitution * restitution);
+  double get _reversal => verticalBefore + verticalAfter;
+}
+
 double length(Vec v) => sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 Vec diff(Vec a, Vec b, double dt) =>
     (x: (b.x - a.x) / dt, y: (b.y - a.y) / dt, z: (b.z - a.z) / dt);
-double angle(Vec a, Vec b) =>
-    acos(
-      ((a.x * b.x + a.y * b.y + a.z * b.z) / (length(a) * length(b))).clamp(
-        -1,
-        1,
-      ),
-    ) *
-    180 /
-    pi;
+
 // Signed angle relative to a straight continuation in the X/depth plane.
-double? swingRate(Vec a, Vec b, double dt) {
-  if (dt <= 0 ||
-      min(sqrt(a.x * a.x + a.z * a.z), sqrt(b.x * b.x + b.z * b.z)) <= .25)
+double? horizontalChange(Vec a, Vec b) {
+  if (min(sqrt(a.x * a.x + a.z * a.z), sqrt(b.x * b.x + b.z * b.z)) <= .25)
     return null;
-  return (atan2(b.x, b.z.abs()) - atan2(a.x, a.z.abs())) * 180 / pi / dt;
+  return (atan2(b.x, b.z.abs()) - atan2(a.x, a.z.abs())) * 180 / pi;
+}
+
+double? swingRate(Vec a, Vec b, double dt) {
+  if (dt <= 0) return null;
+  final degrees = horizontalChange(a, b);
+  return degrees == null ? null : degrees / dt;
 }
 
 double median(Iterable<num> input) {
@@ -35,7 +47,7 @@ double? average(Iterable<Sample> series) => series.isEmpty
     : series.fold<double>(0, (a, p) => a + p.value) / series.length;
 
 class Report {
-  final List<Sample> speed, acceleration, turn;
+  final List<Sample> speed, turn;
   final List<Bounce> events;
   final int frames, detected, refined;
   final double focal;
@@ -43,7 +55,6 @@ class Report {
   final int width, height;
   const Report(
     this.speed,
-    this.acceleration,
     this.turn,
     this.events,
     this.frames,
@@ -84,32 +95,40 @@ Report summarize(
   }).toList();
   // Differentiate over successful detections. Never bridge a reacquisition or long gap.
   bool continuous(int a, int b) {
-    if (a < 0 || b >= n || obs[a].track != obs[b].track) return false;
+    if (a < 0 || b >= n) return false;
     for (int k = a + 1; k <= b; k++) {
       final dt = obs[k].t - obs[k - 1].t;
-      if (dt <= 0 || dt > .25) return false;
+      if (obs[k].track != obs[a].track || dt <= 0 || dt > .25) return false;
     }
     return true;
   }
 
-  List<Vec?> derivative(List<Vec?> v, int span) => List.generate(n, (i) {
-    final a = i - span, b = i + span;
-    if (!continuous(a, b) || v[a] == null || v[i] == null || v[b] == null)
+  Bounce? bounceAt(int i) {
+    if (!continuous(i - 2, i + 2)) return null;
+    final a = pos[i - 2], b = pos[i], c = pos[i + 2];
+    final prev = pos[i - 1], next = pos[i + 1];
+    if (a == null || b == null || c == null || prev == null || next == null)
       return null;
-    return diff(v[a]!, v[b]!, obs[b].t - obs[a].t);
+    // Y increases downward. Estimate each side separately so the velocity
+    // reversal isn't smoothed away by a centered difference through contact.
+    if (b.y < prev.y || b.y < next.y) return null;
+    final incoming = diff(a, b, obs[i].t - obs[i - 2].t);
+    final outgoing = diff(b, c, obs[i + 2].t - obs[i].t);
+    if (incoming.y <= .25 || outgoing.y >= -.25) return null;
+    return Bounce(obs[i].t, obs[i].track, incoming, outgoing);
+  }
+
+  final velocity = List<Vec?>.generate(n, (i) {
+    final a = i - 3, b = i + 3;
+    if (!continuous(a, b) || pos[a] == null || pos[i] == null || pos[b] == null)
+      return null;
+    return diff(pos[a]!, pos[b]!, obs[b].t - obs[a].t);
   });
-  final velocity = derivative(pos, 3),
-      accel = derivative(velocity, 3),
-      fast = derivative(pos, 1);
-  final speeds = <Sample>[],
-      accelerations = <Sample>[],
-      swing = <Sample>[],
-      changes = <Bounce>[];
+  final speeds = <Sample>[], swing = <Sample>[], events = <Bounce>[];
   for (int i = 0; i < n; i++) {
     final t = obs[i].t;
     if (velocity[i] != null)
       speeds.add((t: t, value: length(velocity[i]!) * 3.6));
-    if (accel[i] != null) accelerations.add((t: t, value: length(accel[i]!)));
     if (continuous(i - 3, i + 3)) {
       final p = velocity[i - 3], q = velocity[i + 3];
       if (p != null && q != null) {
@@ -117,40 +136,22 @@ Report summarize(
         if (rate != null) swing.add((t: t, value: rate));
       }
     }
-    if (i < 1 ||
-        fast[i] == null ||
-        fast[i - 1] == null ||
-        !continuous(i - 1, i))
-      continue;
-    final p = fast[i - 1]!, q = fast[i]!;
-    if (min(length(p), length(q)) > .25)
-      changes.add((
-        t: t,
-        rate: length(diff(p, q, t - obs[i - 1].t)),
-        angle: angle(p, q),
-      ));
+    final event = bounceAt(i);
+    if (event == null) continue;
+    if (events.isNotEmpty &&
+        events.last.track == event.track &&
+        t - events.last.t <= .12) {
+      if (event._reversal > events.last._reversal) events.last = event;
+    } else {
+      events.add(event);
+    }
   }
   if (speeds.isEmpty)
     throw const FormatException(
       'No continuous track with reliable radius. Move closer or select a clearer clip.',
     );
-  final events = <Bounce>[];
-  if (changes.length >= 2) {
-    final middle = median(changes.map((c) => c.rate));
-    final mad = median(changes.map((c) => (c.rate - middle).abs()));
-    final limit = max(30.0, middle + 5 * 1.4826 * mad);
-    for (final c in changes) {
-      if (c.rate < limit || (c.angle < 8 && c.rate < 1.5 * limit)) continue;
-      if (events.isNotEmpty && c.t - events.last.t <= .12) {
-        if (c.rate > events.last.rate) events.last = c;
-      } else {
-        events.add(c);
-      }
-    }
-  }
   return Report(
     speeds,
-    accelerations,
     swing,
     events,
     frames,

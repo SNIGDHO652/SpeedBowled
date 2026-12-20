@@ -27,7 +27,17 @@ The one-metre calculation follows [app.py](../app.py). After HSV sampling, maski
 `r = 0.65 × enclosing_radius + 0.35 × sqrt(max(area, 1) / π) + 0.35`.
 The focal length in pixels is `2 × r × 1 metre / ball_diameter_metres`. The video determines the aspect ratio. The app scales focal length by the ratio of the longer frame edges, assuming the same field of view along that edge. Manual profiles use the open video or the first video analyzed as their reference. Recalibrate after changes in zoom, lens, crop or digital stabilization.
 
-Colour, motion, shape and track continuity select ball candidates. SIFT can also estimate adjacent-frame motion. The native tracker has its own candidate scoring. Image position and apparent diameter give the 3D position. Finite differences estimate speed, acceleration and signed horizontal swing. Swing compares the current X/depth heading with the incoming one, ignoring vertical motion. Scrub the white ball path to see measured centers and radii. Bounce markers are estimates. Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS can substantially distort results. Validate against a known reference before relying on the readings.
+Colour, motion, shape and track continuity select ball candidates. SIFT can also estimate adjacent-frame motion. The native tracker has its own candidate scoring. Image position and apparent diameter give the 3D position. Finite differences estimate speed and signed horizontal swing. Swing compares the current X/depth heading with the incoming one, ignoring vertical motion. Scrub the white ball path to see measured centers and radii.
+
+### Bounce analysis
+
+Keep the camera level so its vertical axis lines up with gravity. A possible bounce occurs at a low point where the ball changes from descending to rising faster than 0.25 m/s on each side. The app estimates velocity using the contact position and the detection two samples away on each side of the same continuous track. Within 0.12 s it keeps the strongest vertical reversal.
+
+- **Lateral movement** is the change in horizontal heading at contact in degrees. The report shows left or right from the camera's viewpoint. If horizontal speed on either side is at most 0.25 m/s, the direction is unavailable.
+- **Coefficient of restitution (e)** is the vertical speed after contact divided by the vertical speed before contact. Both are positive magnitudes in m/s.
+- **Bounce drop from pitch** is `100 × (1 − e²)` percent. For example, if the vertical speed falls from 2 m/s to 1 m/s, e is 0.5 and the drop is 75%. A negative result means the estimated rebound speed exceeded the incoming speed.
+
+Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS can substantially distort results. Validate against a known reference before relying on the readings.
 
 ## Training
 

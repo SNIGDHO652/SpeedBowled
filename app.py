@@ -33,15 +33,6 @@ DERIVATIVE_SPAN_FRAMES = max(
 MIN_METRIC_RADIUS_PX = float(
     os.environ.get("MIN_METRIC_RADIUS_PX", "2.5")
 )
-BOUNCE_MIN_CHANGE_RATE_MPS2 = float(
-    os.environ.get("BOUNCE_MIN_CHANGE_RATE_MPS2", "30")
-)
-BOUNCE_MIN_ANGLE_DEG = float(
-    os.environ.get("BOUNCE_MIN_ANGLE_DEG", "8")
-)
-BOUNCE_ROBUST_SIGMA_MULTIPLIER = float(
-    os.environ.get("BOUNCE_ROBUST_SIGMA_MULTIPLIER", "5")
-)
 BOUNCE_MERGE_WINDOW_S = float(
     os.environ.get("BOUNCE_MERGE_WINDOW_S", "0.12")
 )
@@ -1957,6 +1948,15 @@ def radius_quality_mask(
     return result
 
 
+def horizontal_turn_deg(incoming: np.ndarray, outgoing: np.ndarray) -> Optional[float]:
+    """Signed change in horizontal heading, positive toward screen right."""
+    x0, _, z0 = incoming
+    x1, _, z1 = outgoing
+    if min(math.hypot(x0, z0), math.hypot(x1, z1)) <= 0.25:
+        return None
+    return math.degrees(math.atan2(x1, abs(z1)) - math.atan2(x0, abs(z0)))
+
+
 def swing_rate(
     times: np.ndarray,
     velocity: DerivativeSeries,
@@ -1977,358 +1977,76 @@ def swing_rate(
         steps = np.diff(times[left : right + 1])
         if delta_t <= EPSILON or np.any((steps <= 0) | (steps > 0.25)):
             continue
-        x0, _, z0 = velocity.values[left]
-        x1, _, z1 = velocity.values[right]
-        if min(math.hypot(x0, z0), math.hypot(x1, z1)) <= 0.25:
+        turn = horizontal_turn_deg(velocity.values[left], velocity.values[right])
+        if turn is None:
             continue
-        expected = math.atan2(x0, abs(z0))
-        observed = math.atan2(x1, abs(z1))
-        values[index] = math.degrees(observed - expected) / delta_t
+        values[index] = turn / delta_t
         valid[index] = math.isfinite(values[index])
     return values, valid
 
 
 def detect_bounce_events(
     times: np.ndarray,
-    velocity: DerivativeSeries,
-    valid_velocity: np.ndarray,
-    detections: list[
-        BallDetection
-    ],
-) -> tuple[
-    list[
-        dict[
-            str,
-            Any,
-        ]
-    ],
-    dict[str, Any],
-]:
-    """Detect abrupt velocity-vector changes without trajectory fitting."""
-    valid_indices = np.flatnonzero(
-        valid_velocity
+    positions: np.ndarray,
+    radii: np.ndarray,
+    detections: list[BallDetection],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Measure incoming and outgoing motion separately at each low point."""
+    usable = (
+        np.isfinite(positions).all(axis=1)
+        & np.isfinite(radii)
+        & (radii >= MIN_METRIC_RADIUS_PX)
     )
-
-    if len(
-        valid_indices
-    ) < 3:
-        return (
-            [],
-            {
-                "candidate_count": 0,
-                "threshold_mps2": (
-                    BOUNCE_MIN_CHANGE_RATE_MPS2
-                ),
-                "median_change_rate_mps2": 0.0,
-                "robust_sigma_mps2": 0.0,
-            },
-        )
-
-    candidates: list[
-        dict[
-            str,
-            Any,
-        ]
-    ] = []
-
-    for (
-        previous_index,
-        current_index,
-    ) in zip(
-        valid_indices[
-            :-1
-        ],
-        valid_indices[
-            1:
-        ],
-    ):
-        delta_t = (
-            times[
-                current_index
-            ]
-            - times[
-                previous_index
-            ]
-        )
-
-        if (
-            delta_t <= EPSILON
-            or delta_t > 0.25
-        ):
-            continue
-
-        previous_velocity = (
-            velocity.values[
-                previous_index
-            ]
-        )
-
-        current_velocity = (
-            velocity.values[
-                current_index
-            ]
-        )
-
-        previous_speed = float(
-            np.linalg.norm(
-                previous_velocity
-            )
-        )
-
-        current_speed = float(
-            np.linalg.norm(
-                current_velocity
-            )
-        )
-
-        if (
-            previous_speed <= 0.25
-            or current_speed <= 0.25
-        ):
-            continue
-
-        delta_velocity = (
-            current_velocity
-            - previous_velocity
-        )
-
-        change_mps = float(
-            np.linalg.norm(
-                delta_velocity
-            )
-        )
-
-        change_rate_mps2 = (
-            change_mps
-            / delta_t
-        )
-
-        cosine = float(
-            np.clip(
-                np.dot(
-                    previous_velocity,
-                    current_velocity,
-                )
-                / (
-                    previous_speed
-                    * current_speed
-                ),
-                -1.0,
-                1.0,
-            )
-        )
-
-        angle_deg = math.degrees(
-            math.acos(
-                cosine
-            )
-        )
-
-        candidates.append(
-            {
-                "index": int(
-                    current_index
-                ),
-                "time_s": float(
-                    times[
-                        current_index
-                    ]
-                ),
-                "frame_index": int(
-                    detections[
-                        current_index
-                    ].frame_index
-                ),
-                "change_mps": (
-                    change_mps
-                ),
-                "change_rate_mps2": (
-                    change_rate_mps2
-                ),
-                "angle_deg": (
-                    angle_deg
-                ),
-                "speed_before_kmph": (
-                    previous_speed
-                    * 3.6
-                ),
-                "speed_after_kmph": (
-                    current_speed
-                    * 3.6
-                ),
-            }
-        )
-
-    if not candidates:
-        return (
-            [],
-            {
-                "candidate_count": 0,
-                "threshold_mps2": (
-                    BOUNCE_MIN_CHANGE_RATE_MPS2
-                ),
-                "median_change_rate_mps2": 0.0,
-                "robust_sigma_mps2": 0.0,
-            },
-        )
-
-    rates = np.asarray(
-        [
-            candidate[
-                "change_rate_mps2"
-            ]
-            for candidate in candidates
-        ],
-        dtype=np.float64,
-    )
-
-    median_rate = float(
-        np.median(
-            rates
-        )
-    )
-
-    mad = float(
-        np.median(
-            np.abs(
-                rates
-                - median_rate
-            )
-        )
-    )
-
-    robust_sigma = (
-        1.4826
-        * mad
-    )
-
-    threshold = max(
-        BOUNCE_MIN_CHANGE_RATE_MPS2,
-        median_rate
-        + BOUNCE_ROBUST_SIGMA_MULTIPLIER
-        * robust_sigma,
-    )
-
-    abrupt = [
-        candidate
-        for candidate in candidates
-        if (
-            candidate[
-                "change_rate_mps2"
-            ]
-            >= threshold
-            and (
-                candidate[
-                    "angle_deg"
-                ]
-                >= BOUNCE_MIN_ANGLE_DEG
-                or candidate[
-                    "change_rate_mps2"
-                ]
-                >= 1.5
-                * threshold
-            )
-        )
-    ]
-
-    merged: list[
-        dict[
-            str,
-            Any,
-        ]
-    ] = []
-
-    for candidate in abrupt:
-        if not merged:
-            merged.append(
-                candidate
-            )
-            continue
-
-        previous = merged[
-            -1
-        ]
-
-        if (
-            candidate[
-                "time_s"
-            ]
-            - previous[
-                "time_s"
-            ]
-            <= BOUNCE_MERGE_WINDOW_S
-        ):
-            if (
-                candidate[
-                    "change_rate_mps2"
-                ]
-                > previous[
-                    "change_rate_mps2"
-                ]
-            ):
-                merged[
-                    -1
-                ] = candidate
-        else:
-            merged.append(
-                candidate
-            )
-
+    steps = np.diff(times)
+    continuous = (steps > 0) & (steps <= 0.25)
+    y = positions[:, 1]  # The camera's vertical axis points down.
     events = []
+    candidate_count = 0
+    last_strength = 0.0
+    for i in range(2, len(times) - 2):
+        if not (y[i - 1] <= y[i] >= y[i + 1]):
+            continue
+        if not (usable[i - 2 : i + 3].all() and continuous[i - 2 : i + 2].all()):
+            continue
 
-    for number, candidate in enumerate(
-        merged,
-        start=1,
-    ):
-        event = dict(
-            candidate
-        )
+        # A centered derivative at impact would mix descent and rebound.
+        incoming = (positions[i] - positions[i - 2]) / (times[i] - times[i - 2])
+        outgoing = (positions[i + 2] - positions[i]) / (times[i + 2] - times[i])
+        before, after = float(incoming[1]), -float(outgoing[1])
+        if before <= 0.25 or after <= 0.25:
+            continue
 
-        event.update(
-            {
-                "number": number,
-                "label": (
-                    f"Bounce {number}"
-                ),
-                "type": (
-                    "bounce_or_abrupt_velocity_change"
-                ),
-            }
-        )
+        candidate_count += 1
+        strength = before + after
+        if events and times[i] - events[-1]["time_s"] <= BOUNCE_MERGE_WINDOW_S:
+            if strength <= last_strength:
+                continue
+            events.pop()
+        last_strength = strength
 
-        events.append(
-            event
-        )
+        number = len(events) + 1
+        e = after / before
+        events.append({
+            "index": i,
+            "time_s": float(times[i]),
+            "frame_index": int(detections[i].frame_index),
+            "number": number,
+            "label": f"Bounce {number}",
+            "type": "bounce",
+            "speed_before_kmph": float(np.linalg.norm(incoming)) * 3.6,
+            "speed_after_kmph": float(np.linalg.norm(outgoing)) * 3.6,
+            "vertical_speed_before_mps": before,
+            "vertical_speed_after_mps": after,
+            "lateral_movement_deg": horizontal_turn_deg(incoming, outgoing),
+            "coefficient_of_restitution": e,
+            "bounce_drop_pct": 100 * (1 - e ** 2),
+        })
 
-    return (
-        events,
-        {
-            "candidate_count": len(
-                candidates
-            ),
-            "raw_abrupt_count": len(
-                abrupt
-            ),
-            "merged_event_count": len(
-                events
-            ),
-            "threshold_mps2": float(
-                threshold
-            ),
-            "median_change_rate_mps2": (
-                median_rate
-            ),
-            "robust_sigma_mps2": float(
-                robust_sigma
-            ),
-            "minimum_angle_deg": (
-                BOUNCE_MIN_ANGLE_DEG
-            ),
-            "merge_window_s": (
-                BOUNCE_MERGE_WINDOW_S
-            ),
-        },
-    )
+    return events, {
+        "candidate_count": candidate_count,
+        "merged_event_count": len(events),
+        "merge_window_s": BOUNCE_MERGE_WINDOW_S,
+    }
 
 
 def bounce_exclusion_mask(
@@ -2502,7 +2220,7 @@ def analyze_video(
     requested_start_time_s: Optional[float],
     requested_end_time_s: Optional[float],
 ) -> dict[str, Any]:
-    """Calculate speed, acceleration, swing, and bounce events in one window."""
+    """Calculate speed, swing, and bounce events in one window."""
     capture = cv2.VideoCapture(
         video_path
     )
@@ -2801,35 +2519,9 @@ def analyze_video(
             ),
         )
 
-        acceleration = differentiate(
-            times,
-            velocity.values,
-            span=(
-                DERIVATIVE_SPAN_FRAMES
-            ),
-        )
-
-        bounce_velocity = differentiate(
-            times,
-            positions,
-            span=1,
-        )
-
         proper_velocity = (
             proper_derivative_mask(
                 velocity
-            )
-        )
-
-        proper_acceleration = (
-            proper_derivative_mask(
-                acceleration
-            )
-        )
-
-        proper_bounce_velocity = (
-            proper_derivative_mask(
-                bounce_velocity
             )
         )
 
@@ -2840,25 +2532,9 @@ def analyze_video(
             ),
         )
 
-        bounce_radius_ok = radius_quality_mask(
-            radii,
-            span=1,
-        )
-
         speed_graph_mask = (
             proper_velocity
             & radius_ok
-        )
-
-        acceleration_mask = (
-            proper_velocity
-            & proper_acceleration
-            & radius_ok
-        )
-
-        bounce_velocity_mask = (
-            proper_bounce_velocity
-            & bounce_radius_ok
         )
 
         speed_mps = np.linalg.norm(
@@ -2869,11 +2545,6 @@ def analyze_video(
         speed_kmph = (
             speed_mps
             * 3.6
-        )
-
-        acceleration_mps2 = np.linalg.norm(
-            acceleration.values,
-            axis=1,
         )
 
         (
@@ -2890,8 +2561,8 @@ def analyze_video(
             bounce_debug,
         ) = detect_bounce_events(
             times,
-            bounce_velocity,
-            bounce_velocity_mask,
+            positions,
+            radii,
             detections,
         )
 
@@ -2940,8 +2611,7 @@ def analyze_video(
 
         if bounces:
             warnings.append(
-                f"{len(bounces)} bounce/abrupt velocity-change "
-                "event(s) detected. Nearby velocities were excluded "
+                "Samples near bounces were excluded "
                 "from speed min/max/average."
             )
 
@@ -2976,11 +2646,6 @@ def analyze_video(
                     speed_summary_mask,
                     "km/h",
                 ),
-                "acceleration": summarize(
-                    acceleration_mps2,
-                    acceleration_mask,
-                    "m/s²",
-                ),
                 "swing": summarize(
                     swing_deg_s,
                     swing_mask,
@@ -2995,11 +2660,6 @@ def analyze_video(
                     bounce_excluded=(
                         bounce_excluded
                     ),
-                ),
-                "acceleration": graph_points(
-                    times,
-                    acceleration_mps2,
-                    acceleration_mask,
                 ),
                 "swing": graph_points(
                     times,
@@ -3071,11 +2731,6 @@ def analyze_video(
                         proper_velocity
                     )
                 ),
-                "proper_acceleration_frames": int(
-                    np.count_nonzero(
-                        proper_acceleration
-                    )
-                ),
                 "speed_graph_frames": int(
                     np.count_nonzero(
                         speed_graph_mask
@@ -3090,11 +2745,6 @@ def analyze_video(
                     np.count_nonzero(
                         speed_graph_mask
                         & bounce_excluded
-                    )
-                ),
-                "acceleration_summary_frames": int(
-                    np.count_nonzero(
-                        acceleration_mask
                     )
                 ),
                 "swing_summary_frames": int(
@@ -3118,10 +2768,15 @@ def analyze_video(
                     "Signed horizontal turn from the incoming direction (+right, -left) "
                     "in degrees per second."
                 ),
-                "bounce": (
-                    "A robust outlier in finite-difference velocity-vector "
-                    "change. No parabolic or trajectory fit is used."
+                "bounce": "A reversal from downward to upward motion at a local low point.",
+                "lateral_movement_deg": (
+                    "Horizontal heading after the bounce minus the incoming heading "
+                    "in degrees (+right, -left)."
                 ),
+                "coefficient_of_restitution": (
+                    "Vertical speed after the bounce divided by vertical speed before it."
+                ),
+                "bounce_drop_pct": "100 × (1 − e²), where e is the coefficient of restitution.",
                 "speed_summary": (
                     "Speed min/max/average omit samples within "
                     f"±{BOUNCE_SUMMARY_EXCLUSION_S:.2f} s of detected bounces."

@@ -732,7 +732,7 @@ footer {
 .metric-grid {
   margin-top: 24px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -761,8 +761,6 @@ footer {
 }
 
 .metric-card.speed::after { background: var(--lime); }
-.metric-card.acceleration::after { background: var(--cyan); }
-.metric-card.drag::after { background: var(--orange); }
 .metric-card.swing::after { background: var(--violet); }
 
 .metric-title {
@@ -1050,10 +1048,6 @@ footer span {
   box-shadow: 0 0 0 5px rgba(82, 242, 154, 0.10);
 }
 
-.metric-grid-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .metric-note {
   margin-top: 10px;
   color: #7e9887;
@@ -1077,10 +1071,6 @@ footer span {
 .chart-help span {
   color: var(--lime);
   font-weight: 900;
-}
-
-.chart-card-wide {
-  grid-column: 1 / -1;
 }
 
 .chart-canvas-wrap {
@@ -1171,29 +1161,54 @@ footer span {
 .bounce-list {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 8px;
 }
 
+.bounce-help {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: #b8cdbd;
+  line-height: 1.5;
+}
+
+.bounce-list:empty + .bounce-help,
+.bounce-list:empty {
+  display: none;
+}
+
 .bounce-item {
-  padding: 11px 12px;
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 5px 12px;
+  padding: 14px;
   border: 1px solid rgba(255, 179, 91, 0.12);
   border-radius: 12px;
   background: rgba(5, 13, 8, 0.58);
+  font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .bounce-item strong {
-  grid-column: 1 / -1;
   color: #ffd5a5;
-  font-size: 0.76rem;
 }
 
 .bounce-item span {
+  display: block;
+  margin-top: 6px;
   color: #9db1a2;
-  font-size: 0.68rem;
+  font-size: 0.76rem;
+}
+
+.bounce-item dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.bounce-item dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
 }
 
 .quality-strip {
@@ -1201,10 +1216,6 @@ footer span {
 }
 
 @media (max-width: 900px) {
-  .metric-grid-three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .quality-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1216,7 +1227,6 @@ footer span {
 
 @media (max-width: 650px) {
   .compact-spec-grid,
-  .metric-grid-three,
   .quality-strip {
     grid-template-columns: 1fr;
   }
@@ -1233,10 +1243,6 @@ footer span {
 
   .record-control-buttons .btn {
     flex: 1;
-  }
-
-  .chart-card-wide {
-    grid-column: auto;
   }
 }
 

@@ -31,28 +31,69 @@ class ReportView extends StatelessWidget {
             ),
           ],
           gap,
-          Text(
-            'Possible bounces  ·  ${r.events.length}',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          for (final e in r.events)
-            Text('${e.t.toStringAsFixed(3)} s   •   ${val(e.angle)}° change'),
-          small,
           const Text(
-            'Sharp turns can indicate a bounce. Speed summaries exclude ±0.15 s around these events. Horizontal swing compares travel with the incoming direction. Positive is right and negative is left. Vertical motion is excluded.',
+            'Speed summaries exclude 0.15 s on each side of a bounce. Horizontal swing measures the rate of change in horizontal direction. Positive is right and negative is left.',
           ),
+        ]),
+        gap,
+        panel([
+          head('Bounce analysis'),
+          small,
+          if (r.events.isEmpty)
+            const Text('No bounce detected in this interval.')
+          else ...[
+            for (final (i, event) in r.events.indexed) ...[
+              if (i > 0) const Divider(height: 32),
+              label('BOUNCE ${i + 1}   ·   ${event.t.toStringAsFixed(3)} s'),
+              small,
+              _reading('Lateral movement', _direction(event.lateralDeg)),
+              _reading(
+                'Coefficient of restitution (e)',
+                event.restitution.toStringAsFixed(3),
+              ),
+              _reading('Bounce drop from pitch', '${val(event.dropPercent)}%'),
+              small,
+              Text(
+                'Vertical speed before ${event.verticalBefore.toStringAsFixed(2)} m/s'
+                '   ·   after ${event.verticalAfter.toStringAsFixed(2)} m/s',
+              ),
+            ],
+            gap,
+            const Text(
+              'Lateral movement is the horizontal turn at impact. Divide the vertical speed after contact by the speed before it to get e. Bounce drop is 100 × (1 − e²)%.',
+            ),
+          ],
         ]),
         gap,
         Trail(r, key: ObjectKey(r)),
         gap,
         for (final (title, unit, data) in [
           ('Speed', 'km/h', r.speed),
-          ('Acceleration', 'm/s²', r.acceleration),
           ('Horizontal swing', '°/s', r.turn),
         ]) ...[Plot(title, unit, data, r), gap],
       ],
     );
   }
+
+  String _direction(double? degrees) {
+    if (degrees == null) return 'Unavailable';
+    if (degrees.abs() < .05) return '0.0°';
+    return '${val(degrees.abs())}° ${degrees > 0 ? 'right' : 'left'}';
+  }
+
+  Widget _reading(String name, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(name)),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: const TextStyle(color: teal, fontWeight: FontWeight.bold),
+        ),
+      ],
+    ),
+  );
 }
 
 class Plot extends StatefulWidget {

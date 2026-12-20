@@ -2,7 +2,7 @@
 
 [Website and downloads](https://speedbowled-downloads.onrender.com/) · [Delivery lab](https://speedbowled-downloads.onrender.com/lab/) · [Android and Windows](native/README.md)
 
-SpeedBowled estimates a cricket ball’s speed, acceleration, left–right swing and possible bounces from a single video. The website and the installable browser app both live in `site/`. A browser runs the video pipeline locally. The lab has no account, API key, CDN, build step or upload endpoint.
+SpeedBowled estimates a cricket ball’s speed, left–right swing and bounce characteristics from a single video. The website and the installable browser app both live in `site/`. A browser runs the video pipeline locally. The lab has no account, API key, CDN, build step or upload endpoint.
 
 ## Run this checkout
 
@@ -45,8 +45,20 @@ The lab remembers camera profiles and selection in localStorage. **Export** and 
 
 - **Calibration** follows the original Python implementation. Sample HSV, clean the mask, select the connected component, and compute `r = 0.65 × enclosingRadius + 0.35 × sqrt(max(area, 1) / π) + 0.35`. At 1 m, `focalPx = 2 × r / diameterMetres`. The video determines the aspect ratio. Focal length scales with the longer frame edge, assuming unchanged lens, zoom and field of view along that edge. Manual profiles use the open video or the first video analyzed as their reference.
 - **Tracking** uses presentation timestamps, HSV, frame differences, morphology, contour shape, motion prediction and radius continuity. A worker runs OpenCV.js and Mediabunny. WebGPU computes independent per-pixel color and motion masks in parallel. The CPU handles ordered tracking and takes over masking when GPU support fails. Timings depend on browser, adapter and readback costs. The browser targets a stationary camera and omits the optional SIFT path used in the other implementations.
-- **Speed and acceleration** use 3D finite differences based on the apparent diameter. For pixel center `(u,v)` and radius `r`, the position in metres is `(u−width/2, v−height/2, focalPx) × diameterMetres/(2r)`. Speed uses three observations on each side. Acceleration and swing need six on each side. Missing values stay blank when support is insufficient. The web app looks for a vertical reversal and an abrupt velocity change to flag possible bounces. Speed summaries skip ±0.15 s around those flags.
+- **Speed** comes from changes in 3D position over time. For pixel center `(u,v)` and radius `r`, the position in metres is `(u−width/2, v−height/2, focalPx) × diameterMetres/(2r)`. Speed uses three observations on each side. Swing needs six on each side. Speed summaries skip ±0.15 s around detected bounces.
 - **Horizontal swing** uses straight continuation of the incoming velocity as the expected path. Let `h(v) = atan2(v.x, abs(v.z))`. Swing is `(h(outgoing) − h(incoming)) × 180 / (π × elapsedSeconds)`. Positive means screen right, negative means screen left. Depth sets the forward reference for either camera direction. Vertical velocity is excluded. Straight diagonal travel has zero swing even if speed changes. The signed mean can cancel opposite turns. This is a measured horizontal turn rate. Camera motion, perspective errors, seam movement and deflections can also produce it.
+
+### Bounce analysis
+
+The app looks for a low point where the ball goes from moving down to moving up. It estimates the incoming and outgoing velocities separately, using the contact position and the second detection on either side. Vertical speed must exceed 0.25 m/s in both directions. For candidates within 0.12 s on the same track, the strongest vertical reversal wins.
+
+| Measurement | Calculation |
+| --- | --- |
+| Lateral movement | Change in horizontal heading at contact, in degrees. Positive means screen right and negative means left. If either horizontal speed is too low to estimate direction, the value is blank. |
+| Coefficient of restitution (e) | Vertical speed after contact divided by vertical speed before contact. Both speeds are magnitudes. |
+| Bounce drop from pitch | `100 × (1 − e²)`. A drop from 4 m/s to 2 m/s gives e = 0.5 and a bounce drop of 75%. |
+
+The web CSV includes these measurements and both vertical speeds on the contact row only. The `near_bounce` column marks the wider time window excluded from speed summaries. Noise can produce e above 1 and a negative drop. Check the tracking around contact if that happens.
 
 The sample is a functional check. Verify accuracy with independent reference measurements before using results for coaching. Small distant balls, blur, a changed lens or crop, frame-rate conversion and other similarly colored objects can introduce large errors.
 
@@ -74,7 +86,7 @@ npx playwright install chromium
 node tests/browser.cjs
 ```
 
-The browser check covers local camera CRUD, JSON transfer, offline reload, importing the sample, CPU tracking, the white path, bounce time, metric cards and CSV export. To check the GPU path, leave WebGPU enabled in Tracking settings, run the same sample and inspect the backend label. The [native guide](native/README.md) covers Flutter builds and tests.
+The browser check covers local camera CRUD, JSON transfer, offline reload, importing the sample, CPU tracking, the white path, bounce time and measurements, metric cards and CSV export. To check the GPU path, leave WebGPU enabled in Tracking settings, run the same sample and inspect the backend label. The [native guide](native/README.md) covers Flutter builds and tests.
 
 ## Bundled assets
 

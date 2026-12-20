@@ -348,29 +348,45 @@ export function renderReport(r, name) {
   $('warning').textContent = warnings.join(' ');
   $('warning').hidden = !warnings.length;
   metric('Speed', 'speed', 'km/h', '#006b5b');
-  metric('Acceleration', 'accel', 'm/s²', '#c44f30');
   metric('Horizontal swing', 'swing', '°/s', '#365f9c');
   const events = $('events');
+  $('bounceHelp').hidden = !r.bounces.length;
   if (!r.bounces.length) events.textContent = 'No clear bounce detected.';
-  for (const b of r.bounces) {
-    const button = document.createElement('button');
-    button.textContent = fmt(b.t, 3) + ' s · ' + fmt(b.angle) + '° change';
+  for (const [i, b] of r.bounces.entries()) {
+    const event = $('bounce').content.cloneNode(true);
+    const button = event.querySelector('button');
+    button.textContent = 'Bounce ' + (i + 1) + ' · ' + fmt(b.t, 3) + ' s';
     button.onclick = () => {
       stop();
-      cursor(find(b.t), true);
+      cursor(b.index, true);
       $('pathCard').scrollIntoView({ block: 'center' });
     };
-    events.append(button);
+    event.querySelector('.vertical').textContent =
+      'Vertical speed · ' + fmt(b.verticalBefore, 2) + ' m/s before → ' +
+      fmt(b.verticalAfter, 2) + ' m/s after';
+    event.querySelector('.lateral').textContent =
+      b.lateralDeg === null ? '—' : signed(b.lateralDeg) + '°';
+    event.querySelector('.restitution').textContent = fmt(b.e, 3);
+    event.querySelector('.drop').textContent = fmt(b.dropPct) + '%';
+    events.append(event);
   }
   cursor(r.rows.length - 1, true);
 }
 $('csv').onclick = () => {
   if (!result) return;
   const rows = [
-    'time_s,center_x_px,center_y_px,radius_px,speed_kmh,acceleration_m_s2,signed_swing_deg_s,near_bounce,track',
+    'time_s,center_x_px,center_y_px,radius_px,speed_kmh,signed_swing_deg_s,near_bounce,track,' +
+      'vertical_speed_before_mps,vertical_speed_after_mps,lateral_movement_deg,' +
+      'coefficient_of_restitution,bounce_drop_pct',
   ];
-  for (const p of result.rows)
-    rows.push([p.t, p.x, p.y, p.r, p.speed, p.accel, p.swing, +p.nearBounce, p.track].join(','));
+  const impacts = new Map(result.bounces.map((b) => [b.index, b]));
+  for (const [i, p] of result.rows.entries()) {
+    const b = impacts.get(i);
+    rows.push([
+      p.t, p.x, p.y, p.r, p.speed, p.swing, +p.nearBounce, p.track,
+      b?.verticalBefore, b?.verticalAfter, b?.lateralDeg, b?.e, b?.dropPct,
+    ].join(','));
+  }
   const a = document.createElement('a'),
     url = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv' }));
   a.href = url;

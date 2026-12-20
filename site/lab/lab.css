@@ -343,8 +343,7 @@ summary {
   gap: 10px;
   margin-top: 15px;
 }
-.thirds,
-.metrics {
+.thirds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 #clipTitle {
@@ -513,14 +512,28 @@ progress {
 .bottom {
   margin-top: 16px;
 }
-.bottom b {
-  font-size: 16px;
+.bottom h2 {
   color: var(--ink);
+  margin-bottom: 12px;
 }
-#events button {
-  background: var(--pale);
-  font-size: 13px;
-  margin: 8px 6px 0 0;
+#events article {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#events dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+}
+#events dd {
+  margin: 0;
+  font: 700 30px Barlow, Arial, sans-serif;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+#events .vertical {
+  font-variant-numeric: tabular-nums;
 }
 footer {
   margin-top: 34px !important;
@@ -598,6 +611,20 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 740px) {
+  #events dl {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  #events dl div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #events dd {
+    font-size: 23px;
+    text-align: right;
+  }
   .layout {
     grid-template-columns: 1fr;
     gap: 15px;

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b302e" />
     <meta
       name="description"
-      content="Calibrate your own lens and measure a cricket ball’s speed, acceleration and horizontal swing from a video, on your device."
+      content="Calibrate your own lens and measure a cricket ball’s speed, swing and bounce from a video, on your device."
     />
     <meta
       http-equiv="Content-Security-Policy"
@@ -218,15 +218,32 @@
         <p id="tracking"></p>
         <p id="warning" hidden></p>
         <div class="metrics" id="metrics"></div>
-        <div class="bottom">
-          <b>Possible bounces</b>
+        <p class="note">
+          Speed averages exclude ±0.15 s around each bounce. Swing is positive to the right
+          and negative to the left. Opposite turns can cancel in the average.
+        </p>
+        <section class="bottom">
+          <h2>Bounce analysis</h2>
           <div id="events"></div>
-          <p class="note">
-            Speed summaries omit ±0.15 s around abrupt turns. Swing compares horizontal headings. A
-            positive value means right, a negative value means left. The signed average can cancel
-            opposite turns.
+          <template id="bounce">
+            <article>
+              <div class="row">
+                <button class="tint"></button>
+                <span class="vertical"></span>
+              </div>
+              <dl>
+                <div><dt>Lateral movement</dt><dd class="lateral"></dd></div>
+                <div><dt>Coefficient of restitution (e)</dt><dd class="restitution"></dd></div>
+                <div><dt>Bounce drop from pitch</dt><dd class="drop"></dd></div>
+              </dl>
+            </article>
+          </template>
+          <p class="note" id="bounceHelp">
+            Select a time to inspect the bounce. Lateral movement is the change in horizontal
+            direction (+ right, − left). Divide vertical speed after contact by vertical speed
+            before contact to get e. Bounce drop is 100 × (1 − e²).
           </p>
-        </div>
+        </section>
       </section>
       <footer class="row">
         <a href="../">← SpeedBowled downloads</a
