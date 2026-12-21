@@ -61,8 +61,8 @@
           </li>
           <li>
             <b>Calibrate each lens.</b> Measure the ball diameter. Place its center 1 metre from the
-            lens, use the same lens settings, and save a reference. A still from
-            the same video mode is ideal.
+            lens, use the same lens settings, and save a reference. A still from the same video mode
+            is ideal.
           </li>
           <li>
             <b>Check the outline.</b> Tap the center of the ball. If the outline covers the
@@ -130,6 +130,8 @@
               <button class="border full" id="sample">Sample ball color</button>
               <p class="note" id="hsvHint"></p>
             </div>
+            <button class="tint full" id="improve">Improve your app</button>
+            <p class="note" id="activeHint">OpenCV + starter model</p>
             <details id="advanced">
               <summary>Tracking settings</summary>
               <p class="note">HSV tolerances apply to this run. Save defaults with the camera.</p>
@@ -137,9 +139,11 @@
               <label class="check"
                 ><input type="checkbox" checked id="gpu" />Use WebGPU when available</label
               >
-              <p class="note">Parallel color and motion tests. Switch off for CPU processing.</p>
+              <p class="note">
+                Parallel masks and compatible CNN layers. Switch off for CPU processing.
+              </p>
               <hr />
-              <h3>Optional ONNX model</h3>
+              <h3>Model assistance</h3>
               <p class="note">
                 Use a trusted SpeedBowled refiner up to 64 MiB. The model adjusts the center and
                 radius of detected balls.
@@ -219,8 +223,8 @@
         <p id="warning" hidden></p>
         <div class="metrics" id="metrics"></div>
         <p class="note">
-          Speed averages exclude ±0.15 s around each bounce. Swing is positive to the right
-          and negative to the left. Opposite turns can cancel in the average.
+          Speed averages exclude ±0.15 s around each bounce. Swing is positive to the right and
+          negative to the left. Opposite turns can cancel in the average.
         </p>
         <section class="bottom">
           <h2>Bounce analysis</h2>
@@ -232,13 +236,22 @@
                 <span class="vertical"></span>
               </div>
               <dl>
-                <div><dt>Lateral movement</dt><dd class="lateral"></dd></div>
-                <div><dt>Coefficient of restitution (e)</dt><dd class="restitution"></dd></div>
-                <div><dt>Bounce drop from pitch</dt><dd class="drop"></dd></div>
+                <div>
+                  <dt>Lateral movement</dt>
+                  <dd class="lateral"></dd>
+                </div>
+                <div>
+                  <dt>Coefficient of restitution (e)</dt>
+                  <dd class="restitution"></dd>
+                </div>
+                <div>
+                  <dt>Bounce drop from pitch</dt>
+                  <dd class="drop"></dd>
+                </div>
               </dl>
               <p class="restitution-warning" role="status" hidden>
-                ⚠ Coefficient of restitution is outside the expected 0–1 range. This may be due
-                to insufficient sampling or video resolution.
+                ⚠ Coefficient of restitution is outside the expected 0–1 range. This may be due to
+                insufficient sampling or video resolution.
               </p>
             </article>
           </template>
@@ -302,7 +315,9 @@
           <label
             >Focal length (px)<input type="number" id="focal" min="10" max="50000" step="any"
           /></label>
-          <p class="note">Use the focal length in pixels for your video. Frame dimensions are read automatically.</p>
+          <p class="note">
+            Use the focal length in pixels for your video. Frame dimensions are read automatically.
+          </p>
           <div id="ballHSV" class="thirds"></div>
         </div>
         <h3>Color tolerance</h3>
@@ -321,10 +336,148 @@
       </div>
       <video id="live" autoplay playsinline muted></video
       ><select id="devices" aria-label="Choose recording device"></select>
-      <p>
-        The recorder remembers your last camera. Recording is silent and stays in this session.
-      </p>
+      <p>The recorder remembers your last camera. Recording is silent and stays in this session.</p>
       <button class="primary full" id="toggleRecord">Start recording</button>
+    </dialog>
+    <dialog id="workshop" aria-labelledby="learnTitle">
+      <div class="row learnHeader">
+        <div>
+          <div class="kicker">On-device training</div>
+          <h2 id="learnTitle">Improve your app</h2>
+        </div>
+        <button id="doneLearn" class="border">Done</button>
+      </div>
+      <details class="instructions" id="learnGuide">
+        <summary>How to label, train and compare</summary>
+        <ol>
+          <li>
+            <b>Choose the starting model.</b> Start with the included CNN, or load a trusted
+            SpeedBowled ONNX file up to 64 MiB. OpenCV always finds the candidates. The starter
+            scores them and adjusts their centers and radii. Turn off model assistance under
+            Tracking settings for a baseline.
+          </li>
+          <li>
+            <b>Open a video.</b> The current clip opens automatically. No camera calibration, CSV or
+            successful detection is needed to label. Use the full original clip. A stable camera,
+            bright lighting and a sharp ball give better labels.
+          </li>
+          <li>
+            <b>Pick any frame.</b> Drag the slider, type a frame number or step one frame at a time.
+            Tap the ball on the full frame. In the enlarged crop tap its true center, then the outer
+            edge. Correct the ring with the radius controls or tap again to redo. Skip occlusion and
+            uncertain outlines. Save once per frame. Revisit the frame to replace or delete the
+            label.
+          </li>
+          <li>
+            <b>Collect examples.</b> Vary distance, lighting and colors. Each label produces five
+            shifted or resized crops. Use Training for some recordings and Validation for separate
+            sessions. Keep an additional video aside for testing. The same clip cannot be in both
+            splits. Use saved recordings for repeat access.
+          </li>
+          <li>
+            <b>Train locally.</b> Start with a few dozen varied labels when possible. One training
+            frame is sufficient to test the workflow. The app fits the model’s final center and
+            radius weights. The feature extractor and candidate scorer stay fixed. Compatible
+            imports use the SpeedBowled trainer’s 64-feature output layer. Other supported models
+            can still run inference.
+          </li>
+          <li>
+            <b>Review errors.</b> Lower is better. Errors are measured on 64 × 64 crops from
+            validation clips if available. Training errors alone cannot establish improvement. Apply
+            the copy only if useful. Select Starter to revert. Run Analyze delivery on the same
+            unseen clip with and without assistance. Check the ball path and compare speed with a
+            known reference.
+          </li>
+          <li>
+            <b>Keep a copy.</b> Export the ONNX to reuse it on another device or export the dataset
+            for the Python trainer. Labels stay in this browser, including small cropped images.
+            Clearing site data may erase them. No videos are uploaded. The starter learned from
+            generated examples and can make errors on real footage.
+          </li>
+        </ol>
+      </details>
+      <div id="learnStatus" role="status"></div>
+      <fieldset id="learnFields">
+        <div class="row">
+          <h3>1 &nbsp; Starting model</h3>
+          <button class="quiet" id="importHere">Load another model</button>
+        </div>
+        <select id="base" aria-label="Starting model"></select>
+        <p class="note" id="baseNote"></p>
+        <div class="actions">
+          <button id="modelOut" class="quiet">Export selected ONNX</button
+          ><button id="forget" class="quiet danger">Remove selected copy</button>
+        </div>
+        <input id="workFile" type="file" accept="video/*" hidden />
+        <div class="row">
+          <h3>2 &nbsp; Label a frame</h3>
+          <button class="tint" id="learnOpen">Open video</button>
+        </div>
+        <p id="sourceInfo" class="note">
+          Select a clip to begin. Labeling also works before analysis.
+        </p>
+        <div id="labelClip" hidden>
+          <div class="frameLine">
+            <button id="backOne" class="border" aria-label="Previous frame">−1</button
+            ><label>Frame <input type="number" id="frameNo" min="1" step="1" /></label
+            ><span id="frameInfo"></span
+            ><button id="nextOne" class="border" aria-label="Next frame">+1</button>
+          </div>
+          <input type="range" id="timeline" aria-label="Frame" min="0" step="1" />
+          <div class="learnGrid">
+            <div>
+              <canvas id="wideFrame" aria-label="Tap the ball in this frame"></canvas>
+              <p class="note">
+                Tap the ball to magnify it. You can select any visible ball, including a missed
+                detection.
+              </p>
+            </div>
+            <div class="detail">
+              <canvas
+                id="closeFrame"
+                width="460"
+                height="460"
+                aria-label="Tap center, then edge"
+              ></canvas
+              ><strong id="clickHint"></strong>
+              <div class="note" id="geometry"></div>
+              <div class="actions">
+                <button class="border" id="radDown">− 0.1 px</button
+                ><button class="border" id="radUp">+ 0.1 px</button
+                ><button class="quiet" id="restartMark">Redraw</button>
+              </div>
+            </div>
+          </div>
+          <div class="actions">
+            <label class="grow"
+              >Use this clip for<select id="split">
+                <option value="train">Training</option>
+                <option value="val">Validation</option>
+              </select></label
+            ><button id="saveMark" class="primary">Save label</button
+            ><button id="deleteMark" class="quiet danger">Delete label</button>
+          </div>
+        </div>
+        <h3>3 &nbsp; Train and compare</h3>
+        <div class="learnStats">
+          <strong id="counts"></strong><span class="note" id="computeNote"></span>
+        </div>
+        <div class="actions">
+          <button id="fit" class="primary">Train locally</button
+          ><button id="zip" class="border">Export dataset</button
+          ><button class="quiet danger" id="emptyMarks">Clear labels</button>
+        </div>
+        <div id="outcome" hidden>
+          <h3>Compare corrections</h3>
+          <p id="quality"></p>
+          <div class="actions">
+            <button id="apply" class="primary">Use trained copy</button
+            ><button id="trialOut" class="border">Download trial ONNX</button
+            ><button id="discard" class="quiet">Discard</button>
+          </div>
+        </div>
+      </fieldset>
+      <button hidden id="cancelLearn" class="border">Cancel training</button>
     </dialog>
   </body>
 </html>

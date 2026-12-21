@@ -1,3 +1,4 @@
+import { workshop } from './improve.js';
 import { profile, parseCameras, focalAt, clamp } from './engine.js';
 import { renderReport, resetReport, followVideo } from './plots.js';
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,6 @@ let hsvOverride = null,
   reference = null,
   measurement = null;
 let cancelJob = null,
-  model = null,
   capturing = null,
   stream = null,
   savedDataError = false;
@@ -156,10 +156,7 @@ function updateCameras() {
   text(
     'cameraDetails',
     c
-      ? c.focalPx.toFixed(2) +
-          ' px · Ø ' +
-          c.diameterCm +
-          ' cm'
+      ? c.focalPx.toFixed(2) + ' px · Ø ' + c.diameterCm + ' cm'
       : 'Save one profile per lens, zoom and crop.',
   );
   show('edit', !!c && !demo);
@@ -234,6 +231,10 @@ async function job(payload) {
           Error(e.message || 'Analysis worker failed. Reload online to refresh offline files.'),
         );
       worker.onmessage = async ({ data: m }) => {
+        if (m.kind === 'training') {
+          text('learnStatus', 'Training · ' + m.done + ' / ' + m.total + ' crops');
+          return;
+        }
         if (m.kind === 'progress') {
           $('progress').value = clamp((m.t - payload.start) / (payload.end - payload.start), 0, 1);
           text(
@@ -576,18 +577,22 @@ on('analyze', async () => {
   video.controls = false;
   invalidate();
   sampling(false);
-  const request = job({
-    kind: 'analyze',
-    file: clip.file,
-    cam,
-    start,
-    end,
-    gpu: $('gpu').checked,
-    model: $('enableModel').checked ? model : null,
-  });
-  busy(true, 'Opening local tracker…');
+  busy(true, 'Preparing local tracker…');
   try {
+    const assistance = await studio.active();
+    const request = job({
+      kind: 'analyze',
+      file: clip.file,
+      cam,
+      start,
+      end,
+      gpu: $('gpu').checked,
+      model: assistance,
+    });
+    text('state', 'Opening local tracker…');
+    show('stop', !!cancelJob);
     const result = await request;
+    if ($('enableModel').checked && !assistance) result.modelWarning = true;
     renderReport(result, cam.name);
     text('tip', 'Play the clip or scrub the white ball path to inspect each detection.');
     $('pathCard').scrollIntoView({ block: 'start' });
@@ -619,46 +624,15 @@ function modelStore(action) {
     };
   });
 }
-function showModel(f, enable) {
-  model = f;
-  show('removeModel', !!model);
-  show('modelRow', !!model);
-  text('modelName', 'Use ' + (f?.name || 'model'));
-  $('enableModel').checked = enable;
-}
-modelStore((s) => s.get('refiner'))
-  .then((f) => {
-    if (!model) showModel(f, false);
-  })
-  .catch(() => {});
-fileButton('chooseModel', 'model', async (f) => {
-  if (f.size > 64 * 1024 ** 2 || !f.name.toLowerCase().endsWith('.onnx'))
-    throw Error('Use a trusted .onnx file up to 64 MiB.');
-  if (!confirm('Load this model only if you trained it or trust its source. Continue?')) return;
-  const request = job({ kind: 'check', model: f });
-  busy(true, 'Testing model…');
-  try {
-    await request;
-    invalidate();
-    showModel(f, true);
-    try {
-      await modelStore((s) => s.put(f, 'refiner'));
-      notice('Model saved on this device and enabled for this session.');
-    } catch {
-      notice('Model enabled in this tab only. Browser storage unavailable.');
-    }
-  } finally {
-    busy(false);
-  }
+const studio = workshop({
+  store: modelStore,
+  job,
+  clip: () => clip,
+  load,
+  download,
+  invalidate,
+  stop: () => cancelJob?.(),
 });
-on('removeModel', async () => {
-  if (confirm('Remove the saved model from this browser?')) {
-    await modelStore((s) => s.delete('refiner'));
-    showModel(null, false);
-    invalidate();
-  }
-});
-
 function closeStream() {
   if (capturing) {
     capturing.onstop = null;

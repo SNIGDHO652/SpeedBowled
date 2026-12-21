@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:speedbowled/improve.dart';
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -81,13 +85,69 @@ void main() {
     expect(needsRestitutionWarning(double.nan), isTrue);
   });
 
+  testWidgets('label the center and edge on a phone before tracking', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final image = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAH0lEQVQYGZXBAQEAAABAIP6ftkHJJJNMMskkk0wyyRQKVgAKPTDDMAAAAABJRU5ErkJggg==',
+    );
+    final source = File('${dir.path}/sample')..writeAsBytesSync(image);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ImprovePage(
+          root: dir,
+          initial: 'starter',
+          path: source.path,
+          movie: (
+            preview: (bytes: image, width: 960, height: 540),
+            fps: 60.0,
+            count: 72,
+          ),
+          time: 0,
+          onSelect: (_) {},
+          onVideo: (_, _) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Frame 1 of 72'), findsOneWidget);
+    final full = find.byType(Image).first;
+    await tester.ensureVisible(full);
+    await tester.pumpAndSettle();
+    await tester.tap(full);
+    await tester.pumpAndSettle();
+    final zoom = find.byKey(const ValueKey('zoomFrame'));
+    expect(zoom, findsOneWidget);
+    await tester.ensureVisible(zoom);
+    await tester.pumpAndSettle();
+    await tester.tap(zoom);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tap the outer edge'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(zoom) + const Offset(14, 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Center  ('), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save label'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
   testWidgets('out-of-range restitution explains sampling and resolution', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: ReportView(delivery(rebound: 2.5))),
+          body: SingleChildScrollView(
+            child: ReportView(delivery(rebound: 2.5)),
+          ),
         ),
       ),
     );
@@ -224,6 +284,17 @@ void main() {
       await tester.tap(find.text('Model'));
       await tester.pumpAndSettle();
       expect(find.text('Import ONNX'), findsOneWidget);
+      await tester.ensureVisible(find.text('Improve your app'));
+      await tester.tap(find.text('Improve your app'));
+      await tester.pumpAndSettle();
+      expect(find.text('How to use this tool'), findsOneWidget);
+      expect(find.text('Load another model'), findsOneWidget);
+      expect(find.text('Train a copy'), findsOneWidget);
+      await tester.tap(find.text('How to use this tool'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('OpenCV always locates'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(SpeedBowled(dir, const Cameras([p])));
       await tester.pumpAndSettle();

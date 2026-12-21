@@ -54,6 +54,7 @@ class Report {
   final double focal;
   final List<Detection> path;
   final int width, height;
+  final String backend;
   const Report(
     this.speed,
     this.turn,
@@ -64,8 +65,9 @@ class Report {
     this.refined,
     this.path,
     this.width,
-    this.height,
-  );
+    this.height, [
+    this.backend = 'OpenCV only',
+  ]);
   bool nearBounce(double t) => events.any((b) => (t - b.t).abs() <= .15);
   List<Sample> get clean => speed.where((s) => !nearBounce(s.t)).toList();
 
@@ -75,26 +77,28 @@ class Report {
         impacts = {for (final event in events) event.t: event};
     final rows = <String>[
       'time_s,center_x_px,center_y_px,radius_px,speed_kmh,signed_swing_deg_s,near_bounce,track,'
-      'vertical_speed_before_mps,vertical_speed_after_mps,lateral_movement_deg,'
-      'coefficient_of_restitution,bounce_drop_pct',
+          'vertical_speed_before_mps,vertical_speed_after_mps,lateral_movement_deg,'
+          'coefficient_of_restitution,bounce_drop_pct',
     ];
     for (final point in path) {
       final impact = impacts[point.t];
-      rows.add([
-        point.t,
-        point.ball.x,
-        point.ball.y,
-        point.ball.r,
-        speeds[point.t],
-        turns[point.t],
-        nearBounce(point.t) ? 1 : 0,
-        point.track,
-        impact?.verticalBefore,
-        impact?.verticalAfter,
-        impact?.lateralDeg,
-        impact?.restitution,
-        impact?.dropPercent,
-      ].map((value) => value?.toString() ?? '').join(','));
+      rows.add(
+        [
+          point.t,
+          point.ball.x,
+          point.ball.y,
+          point.ball.r,
+          speeds[point.t],
+          turns[point.t],
+          nearBounce(point.t) ? 1 : 0,
+          point.track,
+          impact?.verticalBefore,
+          impact?.verticalAfter,
+          impact?.lateralDeg,
+          impact?.restitution,
+          impact?.dropPercent,
+        ].map((value) => value?.toString() ?? '').join(','),
+      );
     }
     return rows.join('\r\n');
   }
@@ -108,6 +112,7 @@ Report summarize(
   double focal,
   double diameter, {
   int refined = 0,
+  String backend = 'OpenCV only',
 }) {
   final n = obs.length;
   if (n < 7)
@@ -192,5 +197,6 @@ Report summarize(
     obs,
     width,
     height,
+    backend,
   );
 }

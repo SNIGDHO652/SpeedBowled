@@ -332,10 +332,14 @@ export function renderReport(r, name) {
     ' · ' +
     fmt(r.elapsed, 2) +
     ' s processing' +
-    (r.refined ? ' · ' + r.refined + ' ONNX refinements' : '') +
+    (r.neuralBackend
+      ? ' · CNN ' + r.neuralBackend + ' · ' + r.refined + ' ONNX refinements'
+      : ' · CV only') +
     (r.decoded ? '' : ' · Browser seek fallback') +
     '. Tap or hover to inspect. Drag a chart to summarize a time range.';
   const warnings = [];
+  if (r.modelWarning || r.neuralBackend === 'CV only')
+    warnings.push('Model unavailable. Continued with OpenCV.');
   if (r.gpuNote) warnings.push('WebGPU unavailable or interrupted. The CPU finished the analysis.');
   if (r.rows.length / r.frames < 0.55 || !r.rows.some((p) => p.speed != null && !p.nearBounce))
     warnings.push(
@@ -362,13 +366,15 @@ export function renderReport(r, name) {
       $('pathCard').scrollIntoView({ block: 'center' });
     };
     event.querySelector('.vertical').textContent =
-      'Vertical speed · ' + fmt(b.verticalBefore, 2) + ' m/s before → ' +
-      fmt(b.verticalAfter, 2) + ' m/s after';
+      'Vertical speed · ' +
+      fmt(b.verticalBefore, 2) +
+      ' m/s before → ' +
+      fmt(b.verticalAfter, 2) +
+      ' m/s after';
     event.querySelector('.lateral').textContent =
       b.lateralDeg === null ? '—' : signed(b.lateralDeg) + '°';
     event.querySelector('.restitution').textContent = fmt(b.e, 3);
-    event.querySelector('.restitution-warning').hidden =
-      !needsRestitutionWarning(b.e);
+    event.querySelector('.restitution-warning').hidden = !needsRestitutionWarning(b.e);
     event.querySelector('.drop').textContent = fmt(b.dropPct) + '%';
     events.append(event);
   }
@@ -384,10 +390,23 @@ $('csv').onclick = () => {
   const impacts = new Map(result.bounces.map((b) => [b.index, b]));
   for (const [i, p] of result.rows.entries()) {
     const b = impacts.get(i);
-    rows.push([
-      p.t, p.x, p.y, p.r, p.speed, p.swing, +p.nearBounce, p.track,
-      b?.verticalBefore, b?.verticalAfter, b?.lateralDeg, b?.e, b?.dropPct,
-    ].join(','));
+    rows.push(
+      [
+        p.t,
+        p.x,
+        p.y,
+        p.r,
+        p.speed,
+        p.swing,
+        +p.nearBounce,
+        p.track,
+        b?.verticalBefore,
+        b?.verticalAfter,
+        b?.lateralDeg,
+        b?.e,
+        b?.dropPct,
+      ].join(','),
+    );
   }
   const a = document.createElement('a'),
     url = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv' }));

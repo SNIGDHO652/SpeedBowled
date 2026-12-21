@@ -35,8 +35,7 @@
           <div class="eyebrow"><i></i> Offline cricket analysis</div>
           <h1>Measure your<br /><em>bowling speed.</em></h1>
           <p>
-            Measure speed, swing and bounce from a single video. Your footage stays
-            on your device.
+            Measure speed, swing and bounce from a single video. Your footage stays on your device.
           </p>
           <div class="cta">
             <a class="button" href="./lab/">Open web app <span>→</span></a>
@@ -121,7 +120,8 @@
           </article>
         </div>
         <p class="hint">
-          Clearing site data or freeing up storage can remove offline files, cameras and models. Use
+          Clearing site data or freeing up storage can remove offline files, cameras, labels and
+          models. Use
           <strong>Export</strong> under Camera to keep a backup. Restore it in another browser with
           <strong>Restore cameras</strong>.
         </p>
@@ -143,9 +143,9 @@
         <aside>
           <strong>Before you update</strong
           ><span
-            >Updates or reinstalling may erase saved cameras and model weights. Export your cameras
-            from the Cameras tab and keep your original ONNX file. Android test builds may require
-            uninstalling the old version.</span
+            >Updates or reinstalling may erase saved cameras, labels and model weights. Export your
+            cameras from the Cameras tab. Export labels and models from Improve your app. Android
+            test builds may require uninstalling the old version.</span
           >
         </aside>
       </section>
@@ -214,19 +214,19 @@
           <p>
             Measure your ball’s diameter. Place its center 1 metre from the lens. Tap
             <strong>Add camera</strong>, name the lens, enter the diameter and load a reference
-            photo or clip with the same lens and zoom as your recording. Tap the
-            ball’s center and check the outline. Save a separate profile for each lens and zoom. You
-            can also enter a known focal length in pixels.
+            photo or clip with the same lens and zoom as your recording. Tap the ball’s center and
+            check the outline. Save a separate profile for each lens and zoom. You can also enter a
+            known focal length in pixels.
           </p>
         </details>
         <details>
           <summary>3. Track one ball</summary>
           <p>
-            Open or record a clip with your saved camera. Set the start and end to one
-            delivery. Pause at a sharp frame and use <strong>Sample ball color</strong> if the
-            lighting has changed. Widen the color tolerances for missed edges or narrow them if the
-            background is detected. Choose <strong>Analyze delivery</strong>. The browser can use
-            WebGPU for parallel pixel tests and falls back to CPU processing.
+            Open or record a clip with your saved camera. Set the start and end to one delivery.
+            Pause at a sharp frame and use <strong>Sample ball color</strong> if the lighting has
+            changed. Widen the color tolerances for missed edges or narrow them if the background is
+            detected. Choose <strong>Analyze delivery</strong>. The browser can use WebGPU for
+            parallel pixel tests and compatible neural network layers, with CPU fallback.
           </p>
         </details>
         <details>
@@ -243,18 +243,20 @@
         <details>
           <summary>5. Inspect each bounce</summary>
           <p>
-            Select a bounce time to see the contact point. Lateral movement shows how far the
-            ball turned left or right on the pitch. The coefficient of restitution (e) compares
-            vertical speed after the bounce with vertical speed before it. For example, if the
-            speed falls from 4 m/s to 2 m/s, e is 0.5 and the bounce drop is 75%.
+            Select a bounce time to see the contact point. Lateral movement shows how far the ball
+            turned left or right on the pitch. The coefficient of restitution (e) compares vertical
+            speed after the bounce with vertical speed before it. For example, if the speed falls
+            from 4 m/s to 2 m/s, e is 0.5 and the bounce drop is 75%.
           </p>
         </details>
         <details>
           <summary>Can I use my own model?</summary>
           <p>
-            Open Tracking settings in the web app or the Model tab in the native app. Import a
-            trusted, compatible ONNX refiner and enable it for this session. Keep your original
-            file. See the
+            Open <strong>Improve your app</strong> in the
+            <a href="./lab/#improve">browser lab</a> or the updated native apps. Select the included
+            model or a compatible ONNX file. Label centers and edges on any frames, train a local
+            copy and compare it with OpenCV alone. Export the trained file to use it on another
+            device. Previous releases keep their original controls. See the
             <a href="https://github.com/SNIGDHO652/SpeedBowled/tree/main/native"
               >native training guide</a
             >

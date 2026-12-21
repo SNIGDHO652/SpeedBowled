@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'package:dartcv4/dartcv.dart' as cv;
+
 import 'profiles.dart';
 import 'metrics.dart';
 
@@ -254,7 +256,16 @@ Photo frameAt(String path, double seconds) {
         seconds < 0)
       throw const FormatException('Cannot seek to this video frame.');
     final index = min((seconds * fps).round(), total.round() - 1);
-    cap.set(cv.CAP_PROP_POS_FRAMES, index.toDouble());
+    if (index > 0) cap.set(cv.CAP_PROP_POS_FRAMES, index.toDouble());
+    int pos = cap.get(cv.CAP_PROP_POS_FRAMES).round();
+    if (pos > index || pos < 0)
+      throw const FormatException('Cannot seek to this frame.');
+    while (pos < index) {
+      final (success, skip) = cap.read();
+      skip.dispose();
+      if (!success) throw const FormatException('Cannot reach this frame.');
+      pos++;
+    }
     final (ok, frame) = cap.read();
     try {
       if (!ok) throw const FormatException('Cannot decode this video frame.');
@@ -267,37 +278,87 @@ Photo frameAt(String path, double seconds) {
   }
 }
 
-// Compatible networks output [dx, dy, radius] as fractions of a square crop.
+// The fourth output of the bundled network is a candidate logit. Legacy
+// regressors with three outputs can refine a CV winner without reranking.
+typedef Assisted = ({Circle circle, double bonus});
+
 class Refiner {
-  final cv.Net net;
-  Refiner(String path)
-    : net = cv.Net.fromOnnxBytes(File(path).readAsBytesSync());
-  void close() => net.dispose();
-  List<double> predict(cv.Mat roi) {
-    final p = _Scope();
+  late cv.Net net;
+  final Uint8List bytes;
+  String backend = 'CPU';
+  bool disabled = false;
+  int outputs = 0;
+  Refiner(String path) : this.bytes(File(path).readAsBytesSync());
+  Refiner.bytes(this.bytes) {
+    net = cv.Net.fromOnnxBytes(bytes);
     try {
-      final blob = p.keep(
-        cv.blobFromImage(
-          roi,
-          size: (64, 64),
-          swapRB: true,
-          scalefactor: 1 / 255,
-        ),
-      );
+      // Avoid querying all backends. SDK builds with a missing Vulkan
+      // loader can abort inside OpenCV during global backend registration.
+      if (cv.haveOpenCL()) {
+        cv.setUseOpenCL(true);
+        if (cv.useOpenCL()) {
+          net.setPreferableBackend(cv.DNN_BACKEND_OPENCV);
+          net.setPreferableTarget(cv.DNN_TARGET_OPENCL);
+          backend = 'OpenCL';
+        }
+      }
+    } catch (_) {
+      _cpu();
+    }
+  }
+  void _cpu() {
+    net.dispose();
+    net = cv.Net.fromOnnxBytes(bytes);
+    net.setPreferableBackend(cv.DNN_BACKEND_OPENCV);
+    net.setPreferableTarget(cv.DNN_TARGET_CPU);
+    backend = 'CPU';
+  }
+
+  void close() => net.dispose();
+  List<double> predict(cv.Mat roi, {bool features = false}) {
+    final blob = cv.blobFromImage(
+      roi,
+      size: (64, 64),
+      swapRB: true,
+      scalefactor: 1 / 255,
+    );
+    List<double> run() {
       net.setInput(blob);
-      final out = p.keep(net.forward());
-      if (out.total != 3 || out.channels != 1 || out.data.length != 12)
-        throw const FormatException('Expected three float32 outputs.');
-      final values = List<double>.of(out.data.buffer.asFloat32List());
-      if (!values.every((x) => x.isFinite))
-        throw const FormatException('Non-finite model output.');
-      return values;
+      final out = net.forward(outputName: features ? 'onnx_node!/8/Relu' : '');
+      try {
+        final n = out.total;
+        if ((features ? n != 64 : (n != 3 && n != 4)) ||
+            out.channels != 1 ||
+            out.data.length != 4 * n)
+          throw const FormatException('Unexpected output shape.');
+        final raw = out.data,
+            values = List<double>.of(
+              raw.buffer.asFloat32List(raw.offsetInBytes, n),
+            );
+        if (!values.every((a) => a.isFinite))
+          throw const FormatException('Non-finite prediction.');
+        if (!features) outputs = n;
+        return values;
+      } finally {
+        out.dispose();
+      }
+    }
+
+    try {
+      try {
+        return run();
+      } catch (_) {
+        if (backend == 'CPU') rethrow;
+        _cpu();
+        return run();
+      }
     } finally {
-      p.free();
+      blob.dispose();
     }
   }
 
-  Circle? refine(cv.Mat bgr, Circle c) {
+  Assisted? refine(cv.Mat bgr, Circle c) {
+    if (disabled) return null;
     final side = max(16, (4 * c.r).round()),
         l = (c.x - side / 2).round(),
         t = (c.y - side / 2).round();
@@ -305,7 +366,7 @@ class Refiner {
       return null;
     final roi = bgr.region(cv.Rect(l, t, side, side));
     try {
-      final [dx, dy, r] = predict(roi);
+      final v = predict(roi), dx = v[0], dy = v[1], r = v[2];
       if (dx.abs() > .25 ||
           dy.abs() > .25 ||
           r < .025 ||
@@ -313,7 +374,20 @@ class Refiner {
           r * side < c.r * .4 ||
           r * side > c.r * 1.6)
         return null;
-      return (x: l + (.5 + dx) * side, y: t + (.5 + dy) * side, r: r * side);
+      final confidence = v.length == 4 ? 1.0 / (1 + exp(-v[3])) : 1.0;
+      if (confidence < .65) return null;
+      final mix = .45 * confidence;
+      return (
+        bonus: v.length == 4 ? 1.25 * confidence : 0.0,
+        circle: (
+          x: c.x + mix * (l + (.5 + dx) * side - c.x),
+          y: c.y + mix * (t + (.5 + dy) * side - c.y),
+          r: c.r + mix * (r * side - c.r),
+        ),
+      );
+    } catch (_) {
+      disabled = true;
+      return null;
     } finally {
       roi.dispose();
     }
@@ -388,7 +462,10 @@ class _Tracker {
     );
   }
 
-  Circle? next(cv.Mat frame) {
+  bool assisted = false;
+  Circle? next(cv.Mat frame, Refiner? net) {
+    assisted = false;
+    final ranked = <({Circle c, double score})>[];
     final p = _Scope(), current = cv.cvtColor(frame, cv.COLOR_BGR2GRAY);
     cv.VecKeyPoint? kp;
     cv.Mat? features;
@@ -486,9 +563,22 @@ class _Tracker {
               ratio +
               moving;
         }
+        ranked.add((c: (x: x, y: y, r: r), score: score));
+        ranked.sort((a, b) => b.score.compareTo(a.score));
+        if (ranked.length > 3) ranked.removeLast();
+      }
+      for (final candidate in ranked) {
+        if (best != null &&
+            (net == null ||
+                net.outputs == 3 ||
+                candidate.score + 1.25 <= highest))
+          break;
+        final ml = net?.refine(frame, candidate.c);
+        final score = candidate.score + (ml?.bonus ?? 0);
         if (score > highest) {
           highest = score;
-          best = (x: x, y: y, r: r);
+          best = ml?.circle ?? candidate.c;
+          assisted = ml != null;
         }
       }
       if (best == null) {
@@ -538,7 +628,13 @@ Report analyze(
   try {
     if (!cap.isOpened)
       throw const FormatException('Cannot open the selected video.');
-    if (j.model != null) net = Refiner(j.model!);
+    if (j.model != null) {
+      try {
+        net = Refiner(j.model!);
+      } catch (_) {
+        net = null;
+      }
+    }
     final fps = cap.get(cv.CAP_PROP_FPS),
         count = cap.get(cv.CAP_PROP_FRAME_COUNT).round();
     final start = (j.start * fps).floor(),
@@ -569,11 +665,10 @@ Report analyze(
           f = j.profile.forFrame(w, h);
         }
         frames++;
-        final c = tracker.next(m);
+        final c = tracker.next(m, net);
         if (c != null) {
-          final ml = net?.refine(m, c);
-          if (ml != null) refined++;
-          obs.add((t: index / fps, ball: ml ?? c, track: tracker.track));
+          if (tracker.assisted) refined++;
+          obs.add((t: index / fps, ball: c, track: tracker.track));
         }
         if (frames % 4 == 0) progress?.call(frames / (end - start));
       } finally {
@@ -588,6 +683,11 @@ Report analyze(
       f,
       j.profile.diameter,
       refined: refined,
+      backend: j.model == null
+          ? 'OpenCV only'
+          : (net == null || net.disabled)
+          ? 'Model unavailable · OpenCV only'
+          : 'OpenCV + CNN · ${net.backend} target',
     );
   } finally {
     cap.dispose();

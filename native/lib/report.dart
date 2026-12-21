@@ -24,6 +24,7 @@ class ReportView extends StatelessWidget {
           Text(
             '${r.detected} of ${r.frames} frames tracked   ·   ${r.focal.toStringAsFixed(1)} px effective focal length',
           ),
+          Text(r.backend),
           if (r.refined > 0) Text('ONNX refined ${r.refined} frames.'),
           if (r.detected / r.frames < .55 || r.clean.length < 3) ...[
             gap,
@@ -311,9 +312,7 @@ class _TrailState extends State<Trail> {
         children: [
           Expanded(child: head('Ball path')),
           IconButton(
-            tooltip: playback?.isActive == true
-                ? 'Stop replay'
-                : 'Replay path',
+            tooltip: playback?.isActive == true ? 'Stop replay' : 'Replay path',
             onPressed: () => togglePlayback(last),
             icon: Icon(
               playback?.isActive == true ? Icons.stop : Icons.play_arrow,

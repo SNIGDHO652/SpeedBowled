@@ -1,12 +1,15 @@
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+
 import 'design.dart';
 import 'editor.dart';
 import 'media.dart';
+import 'improve.dart';
 import 'metrics.dart';
 import 'profiles.dart';
 import 'report.dart';
@@ -97,7 +100,8 @@ class _HomeState extends State<Home> {
   late Cameras cams = widget.initial;
   late final db = File('${widget.root.path}/cameras.json'),
       model = File('${widget.root.path}/refiner.onnx');
-  bool busy = false, sift = false, stopping = false, useModel = false;
+  bool busy = false, sift = false, stopping = false, useModel = true;
+  String activeNet = 'starter';
   int tab = 0;
   double? progress;
   Media? media;
@@ -168,9 +172,7 @@ class _HomeState extends State<Home> {
   void edit([Profile? old]) => guard(() async {
     final p = await Navigator.push<Profile>(
       context,
-      MaterialPageRoute(
-        builder: (_) => Editor(old, frame: movie?.preview),
-      ),
+      MaterialPageRoute(builder: (_) => Editor(old, frame: movie?.preview)),
     );
     if (p != null) {
       await store(cams.save(p));
@@ -200,52 +202,58 @@ class _HomeState extends State<Home> {
       await f.clean();
     }
   });
+  void selectModel(String id) {
+    activeNet = id;
+    useModel = true;
+    report = null;
+  }
+
   void install() => guard(() async {
-    if (!await confirm(
-      context,
-      'Use a trusted ONNX model',
-      'Choose a local SpeedBowled refiner you trained or trust. The app tests one input before replacing the installed model.',
-      'Choose file',
-    ))
-      return;
-    final f = await pick('model');
-    if (f == null) return;
-    final tmp = File('${model.path}.part');
-    try {
-      await File(f.path).copy(tmp.path);
-      final path = tmp.path;
-      await Isolate.run(() => testModel(path));
-      await tmp.rename(model.path);
-      useModel = true;
-      report = null;
-      if (mounted) tell(context, 'Model checked and enabled for this session.');
-    } catch (_) {
-      throw const FormatException(
-        'Model rejected. Use a single-file ONNX network with one 1×3×64×64 input and three float32 outputs.',
-      );
-    } finally {
-      await f.clean();
-      if (await tmp.exists()) await tmp.delete();
-    }
+    if (await importOnnx(context, widget.root)) selectModel('refiner');
   });
+  Future<void> replaceVideo(Media f, Movie v) async {
+    await media?.clean();
+    media = f;
+    movie = v;
+    report = null;
+    previewFrame = v.preview;
+    previewTime = 0;
+    previewSelection = 0;
+    sampling = false;
+    demoProfile = null;
+    useRunProfile(cams.active);
+    from.text = '0';
+    to.text = (v.count / v.fps).toStringAsFixed(5);
+  }
+
+  void improve() => guard(() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ImprovePage(
+          root: widget.root,
+          initial: activeNet,
+          path: media?.path,
+          movie: movie,
+          time: previewTime,
+          onSelect: selectModel,
+          onVideo: replaceVideo,
+        ),
+      ),
+    );
+  });
+  Widget improveButton() => FilledButton.tonalIcon(
+    onPressed: improve,
+    icon: const Icon(Icons.tune),
+    label: const Text('Improve your app'),
+  );
   void load(bool camera) => guard(() async {
     final f = camera ? await capture(context, true) : await pick('video');
     if (f == null) return;
     try {
       final path = f.path;
       final v = await Isolate.run(() => inspect(path));
-      await media?.clean();
-      media = f;
-      movie = v;
-      report = null;
-      previewFrame = v.preview;
-      previewTime = 0;
-      previewSelection = 0;
-      sampling = false;
-      demoProfile = null;
-      useRunProfile(cams.active);
-      from.text = '0';
-      to.text = (v.count / v.fps).toStringAsFixed(5);
+      await replaceVideo(f, v);
     } catch (_) {
       await f.clean();
       rethrow;
@@ -312,7 +320,8 @@ class _HomeState extends State<Home> {
     runHsv = await Isolate.run(() => sampleColor(frame, x, y));
     sampling = false;
     report = null;
-    if (mounted) tell(context, 'Sampled HSV ${runHsv.join(' / ')} for this run.');
+    if (mounted)
+      tell(context, 'Sampled HSV ${runHsv.join(' / ')} for this run.');
   });
   void exportCsv() => guard(() async {
     final current = report;
@@ -364,13 +373,21 @@ class _HomeState extends State<Home> {
       'hsv': runHsv,
       'tolerance': tolerances,
     });
+    if (useModel && activeNet == 'starter') {
+      try {
+        await ensureStarter(widget.root);
+      } catch (_) {
+        if (mounted)
+          tell(context, 'Starter unavailable. Continuing with OpenCV.');
+      }
+    }
     final job = (
       path: media!.path,
       profile: profile,
       start: start,
       end: end,
       stabilize: sift,
-      model: useModel ? model.path : null,
+      model: useModel ? modelFile(widget.root, activeNet).path : null,
     );
     final rx = ReceivePort(), tx = rx.sendPort;
     final signal =
@@ -397,6 +414,8 @@ class _HomeState extends State<Home> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        improveButton(),
+        gap,
         if (p == null) ...[
           panel([
             head('Set up your first camera'),
@@ -454,7 +473,10 @@ class _HomeState extends State<Home> {
                         for (final q in cams.list)
                           DropdownMenuItem(
                             value: q.id,
-                            child: Text(q.name, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              q.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (id) {
@@ -479,9 +501,7 @@ class _HomeState extends State<Home> {
                 ],
               ),
             ],
-            Text(
-              '${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm',
-            ),
+            Text('${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm'),
             small,
             const Text(
               'Calibration and recording reuse the last lens you chose. Keep the zoom unchanged.',
@@ -539,10 +559,9 @@ class _HomeState extends State<Home> {
                 },
               ),
               Slider(
-                value: previewSelection.clamp(
-                  0,
-                  max(0.0, (v.count - 1) / v.fps),
-                ).toDouble(),
+                value: previewSelection
+                    .clamp(0, max(0.0, (v.count - 1) / v.fps))
+                    .toDouble(),
                 max: max(0.001, (v.count - 1) / v.fps).toDouble(),
                 label: '${previewTime.toStringAsFixed(3)} s',
                 onChanged: (time) => setState(() => previewSelection = time),
@@ -610,21 +629,24 @@ class _HomeState extends State<Home> {
                   ),
                 ],
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('SIFT alignment'),
-                subtitle: const Text(
-                  'Compensates for slight shake during detection. Slower on phones.',
+              Material(
+                color: Colors.transparent,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('SIFT alignment'),
+                  subtitle: const Text(
+                    'Compensates for slight shake during detection. Slower on phones.',
+                  ),
+                  value: sift,
+                  onChanged: (x) => setState(() {
+                    sift = x;
+                    report = null;
+                  }),
                 ),
-                value: sift,
-                onChanged: (x) => setState(() {
-                  sift = x;
-                  report = null;
-                }),
               ),
               Text(
                 useModel
-                    ? 'ONNX refinement enabled'
+                    ? 'OpenCV + ${modelNames[activeNet]}'
                     : 'Classical OpenCV tracking',
               ),
               small,
@@ -706,9 +728,7 @@ class _HomeState extends State<Home> {
         panel([
           if (p.id == cams.active?.id) label('SELECTED'),
           head(p.name),
-          Text(
-            '${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm',
-          ),
+          Text('${p.focal.toStringAsFixed(2)} px    ·    Ø ${p.diameter} cm'),
           small,
           actions([
             FilledButton.tonal(
@@ -745,52 +765,40 @@ class _HomeState extends State<Home> {
       panel([
         label('LOCAL INFERENCE'),
         small,
-        head(model.existsSync() ? 'Refiner installed' : 'Classical tracking'),
+        head(modelNames[activeNet]!),
         small,
         const Text(
-          'A compatible model can refine the center and radius of a detected ball. Training happens separately. No model is required.',
+          'OpenCV finds candidates. The starter model ranks them and refines the center and radius. Open the training tool to label frames or switch models.',
         ),
         gap,
         actions([
-          FilledButton.icon(
+          improveButton(),
+          OutlinedButton.icon(
             onPressed: install,
             icon: const Icon(Icons.file_open_outlined),
             label: Text(model.existsSync() ? 'Replace model' : 'Import ONNX'),
           ),
-          if (model.existsSync())
-            TextButton(
-              onPressed: () => guard(() async {
-                if (await confirm(
-                  context,
-                  'Remove model?',
-                  'Only the copy in SpeedBowled will be deleted.',
-                  'Remove',
-                )) {
-                  await model.delete();
-                  useModel = false;
-                  report = null;
-                }
-              }),
-              child: const Text('Remove'),
-            ),
         ]),
-        if (model.existsSync())
-          SwitchListTile(
+        Material(
+          color: Colors.transparent,
+          child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Enable for this session'),
+            title: const Text('Enable model assistance'),
+            subtitle: const Text('Starts with the bundled model each session.'),
             value: useModel,
             onChanged: (v) => setState(() {
               useModel = v;
               report = null;
             }),
           ),
+        ),
       ]),
       gap,
       panel([
         head('Model format'),
         small,
         const Text(
-          'One ONNX file up to 64 MiB. Input is a 64 × 64 RGB crop in NCHW order with values from 0 to 1. Outputs are center offsets and radius, in fractions of the crop width. See the training guide in the repository.',
+          'One ONNX file up to 64 MiB. Input is a 64 × 64 RGB crop in NCHW order with values from 0 to 1. Outputs are center offsets and radius, in fractions of the crop width. An optional fourth output is the ball logit. On-device training requires a SpeedBowled trainer export.',
         ),
       ]),
       gap,

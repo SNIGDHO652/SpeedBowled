@@ -57,7 +57,7 @@ def main(system):
 
     manifest.write_text(
         base
-        + f"\n{mark}\n      {system}:\n        opencv_dir: {json.dumps(home.as_posix())}\n"
+        + f"\n{mark}\n      {system}:\n        use_opencl: true\n        opencv_dir: {json.dumps(home.as_posix())}\n"
     )
     notices = home / "notices"
     notices.mkdir(exist_ok=True)

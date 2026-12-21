@@ -3,3 +3,4 @@ site/lab/vendor/*.js -text -diff linguist-vendored
 site/lab/*.webm binary
 site/lab/*.webp binary
 site/*.woff2 binary
+*.onnx binary

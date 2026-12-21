@@ -1,0 +1,16 @@
+{
+  "generated_training_crops": 18000,
+  "validation_crops": 1200,
+  "epochs": 20,
+  "test_crops": 1800,
+  "test_metrics_64px_crops": {
+    "positive_count": 1200,
+    "negative_count": 600,
+    "positive_recall": 0.9308333396911621,
+    "negative_specificity": 0.8016666769981384,
+    "center_mae_px": 1.3406319618225098,
+    "radius_mae_px": 0.6219739317893982,
+    "baseline_center_mae_px": 5.504112243652344,
+    "baseline_radius_mae_px": 2.2650668621063232
+  }
+}

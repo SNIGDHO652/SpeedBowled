@@ -528,7 +528,10 @@ progress {
 }
 #events dd {
   margin: 0;
-  font: 700 30px Barlow, Arial, sans-serif;
+  font:
+    700 30px Barlow,
+    Arial,
+    sans-serif;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -715,5 +718,164 @@ body:has(dialog[open]) {
   }
   #position {
     font-size: 12px;
+  }
+}
+#improve {
+  margin-top: 14px;
+}
+#workshop {
+  width: min(910px, 96vw);
+  max-height: 94dvh;
+  padding: 0 22px 22px;
+  overscroll-behavior: contain;
+}
+.learnHeader {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 18px 0 12px;
+  z-index: 2;
+}
+#learnTitle {
+  font-size: 26px;
+  letter-spacing: -0.8px;
+}
+.instructions,
+.learnStats,
+#outcome {
+  border-radius: 12px;
+  background: #e9f5ee;
+  color: var(--ink);
+  padding: 14px;
+  margin: 8px 0;
+}
+.instructions ol {
+  padding-left: 22px;
+  margin: 10px 0 0;
+}
+.instructions li {
+  margin-bottom: 9px;
+}
+#learnFields {
+  gap: 10px;
+  margin: 5px 0;
+}
+#learnFields h3 {
+  margin: 10px 0 4px;
+}
+#learnFields .row {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+#learnStatus:not(:empty) {
+  position: sticky;
+  top: 87px;
+  background: #ebf8c8;
+  color: var(--ink);
+  padding: 9px 12px;
+  z-index: 1;
+  border-radius: 10px;
+}
+#learnStatus.bad {
+  background: #ffede0;
+  color: #88351f;
+}
+#workshop .actions {
+  margin: 8px 0;
+}
+.frameLine,
+.frameLine label,
+.learnStats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.frameLine {
+  margin-top: 10px;
+}
+#frameInfo {
+  font-size: 13px;
+  flex: 1;
+  min-width: 100px;
+}
+#frameNo {
+  width: 85px;
+  margin: 0;
+}
+#timeline {
+  width: 100%;
+  padding: 0;
+  margin: 13px 0;
+}
+#sourceInfo {
+  overflow-wrap: anywhere;
+}
+.learnGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.learnGrid canvas {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: manipulation;
+  background: #0b302e;
+  border-radius: 10px;
+  margin: auto;
+}
+#closeFrame {
+  max-width: 280px;
+  margin-bottom: 10px;
+}
+#clickHint,
+#geometry {
+  font-size: 13px;
+}
+#workshop button {
+  min-height: 38px;
+}
+#workshop button:disabled {
+  opacity: 0.45;
+}
+#workshop .detail .border {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+@media (max-width: 680px) {
+  #workshop {
+    padding: 0 12px 16px;
+  }
+  #learnTitle {
+    font-size: 20px;
+  }
+  .learnGrid {
+    grid-template-columns: 1fr;
+  }
+  #closeFrame {
+    max-width: 235px;
+  }
+  #workshop button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .frameLine label {
+    font-size: 12px;
+    gap: 3px;
+  }
+  #frameNo {
+    width: 65px;
+  }
+  #learnStatus:not(:empty) {
+    top: 80px;
+  }
+  .instructions {
+    font-size: 14px;
+  }
+  #workshop .frameLine {
+    gap: 4px;
   }
 }

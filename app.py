@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 import cv2
 import numpy as np
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
 
@@ -2855,6 +2855,15 @@ def handle_unexpected_error(
             ),
         }
     ), 500
+
+
+@app.get("/offline/", defaults={"resource": ""})
+@app.get("/offline/<path:resource>")
+def offline_lab(resource):
+    """Expose the same offline lab, including the local training tool."""
+    if not resource or resource.endswith("/"):
+        resource += "index.html"
+    return send_from_directory("site", resource)
 
 
 @app.route("/")

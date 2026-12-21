@@ -45,7 +45,17 @@ Tiny or blurred balls, other objects of similar colour, shake and inaccurate FPS
 
 ## Training
 
-No trained weights are bundled. Classical tracking works independently. The optional network refines an existing detection's centre and radius. It cannot recover a ball the tracker missed.
+Open **Improve your app** in Analyze or Model. The starter is a bundled CNN trained on generated cricket-ball examples. OpenCV supplies every candidate. The model can rank candidates and refine measurements. Switch off model assistance in Model for a baseline.
+
+1. Open a recording and step or jump to a frame. Tap the ball, tap its center in the enlarged view and then tap the edge. Check the ring before saving. Use a separate video for Validation.
+2. Train a copy of the starter or an imported SpeedBowled model. Compare the errors, then apply or discard. Export a model to move it between devices. The starter is selected at launch, so choose your trained copy again after restarting.
+3. Export labels for the optional external trainer. A ZIP contains PNG crops and a CSV. Keep original clips separately. Clearing app data or uninstalling can remove labels and models.
+
+See the [model, limits and benchmark](../models/README.md) for the architecture, GPU paths, numerical results and evaluation procedure.
+
+### Optional external training
+
+The original Python trainer produces a three-output localization model from scratch. With an exported dataset, extract the ZIP and use its CSV in step 3. For a hand-prepared dataset follow all steps below.
 
 1. Collect square crops centred on the classical detection, with side length `max(16, round(4 × detected_radius))` pixels. Hand-label the true centre and radius. Keep whole deliveries and recording sessions in separate splits. Include motion blur, different ball colours, lighting and distances.
 2. Put the following CSV header and your labels in `labels.csv`. File names are relative to the CSV. For a crop of side S, use `dx = x/S − 0.5`, `dy = y/S − 0.5` and `radius = r/S`. The origin is the top left. The example rows show the format.
@@ -103,6 +113,7 @@ flutter pub get --enforce-lockfile
 dart analyze lib test tool/parity.dart
 flutter test
 dart run tool/parity.dart
+dart run tool/learn_smoke.dart
 node --test test/releases.test.mjs
 ```
 
@@ -110,13 +121,13 @@ The fixture generator compares calibration against Python, makes a synthetic mov
 
 ## Releases
 
-Push the branch with `git push origin main` to publish the website and lab. The [workflow](../.github/workflows/native-release.yml) builds Android and Windows only when a stable version tag is pushed. Previously released downloads keep their original behavior. Use a fresh tag when you are ready to publish native builds with the new horizontal swing formula and trajectory panel.
+Push the branch with `git push origin main` to publish the website and lab. The [workflow](../.github/workflows/native-release.yml) builds Android and Windows only when a stable version tag is pushed. Previously released downloads keep their original behavior. Use a fresh tag when you are ready to publish native builds with the new labeling and training tool.
 
-For example, if v1.0.3 is still unused and you have pushed the intended commit on main, run the following from the repository root.
+For example, if v1.0.4 is still unused and you have pushed the intended commit on main, run the following from the repository root.
 
 ```sh
-git tag -a v1.0.3 -m "Horizontal swing and ball path"
-git push origin v1.0.3
+git tag -a v1.0.4 -m "Improve your app"
+git push origin v1.0.4
 ```
 
 Check **Actions → Native release** for both build jobs. The tag sets the published build version. A successful run uploads the APK, the Windows ZIP and SHA-256 checksums to GitHub Releases. Re-run failed jobs for transient failures. Use a new patch version for code fixes.

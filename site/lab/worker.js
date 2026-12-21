@@ -124,37 +124,155 @@ function predict(cv, net, rgb) {
     net.setInput(blob);
     const out = p.own(net.forward()),
       values = Array.from(out.data32F);
-    if (values.length !== 3 || !values.every(Number.isFinite))
-      throw Error('Expected three finite float32 values.');
+    if (![3, 4].includes(values.length) || !values.every(Number.isFinite))
+      throw Error('Expected three or four finite outputs.');
     return values;
   } finally {
     p.free();
   }
 }
-function refine(cv, net, ctx, c, w, h) {
-  const side = Math.max(16, Math.round(4 * c.r)),
-    l = Math.round(c.x - side / 2),
-    t = Math.round(c.y - side / 2);
-  if (l < 0 || t < 0 || l + side > w || t + side > h) return;
-  const p = pool();
+// A model may only score and refine existing CV candidates. Fail open to CV.
+async function createNetwork(cv, job, p) {
+  const { tensors, fit, project } = await import('./learning.js');
+  const bytes = new Uint8Array(await job.model.arrayBuffer());
+  const net = p.own(cv.readNetFromONNX1(bytes));
+  const outputs = predict(cv, net, p.own(cv.Mat.zeros(64, 64, cv.CV_8UC3))).length;
+  let gpu = null,
+    w = null,
+    verified = false,
+    disabled = false,
+    failed = false;
   try {
-    const rgba = p.own(cv.matFromImageData(ctx.getImageData(l, t, side, side))),
-      rgb = p.own(new cv.Mat());
-    cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB);
-    const [dx, dy, r] = predict(cv, net, rgb);
-    if (
-      Math.abs(dx) > 0.25 ||
-      Math.abs(dy) > 0.25 ||
-      r < 0.025 ||
-      r > 0.49 ||
-      r * side < c.r * 0.4 ||
-      r * side > c.r * 1.6
-    )
-      return;
-    return { x: l + (0.5 + dx) * side, y: t + (0.5 + dy) * side, r: r * side };
-  } finally {
-    p.free();
+    w = tensors(bytes);
+  } catch {}
+  if (job.gpu && w)
+    try {
+      gpu = await (await import('./neural-gpu.js')).accelerator(w);
+    } catch {
+      failed = true;
+    }
+  function close() {
+    gpu?.close();
+    gpu = null;
   }
+  async function run(rgb, hidden = false) {
+    const local = pool();
+    try {
+      const blob = local.own(
+        cv.blobFromImage(rgb, 1 / 255, new cv.Size(64, 64), new cv.Scalar(), false, false),
+      );
+      const cpu = () => {
+        net.setInput(blob);
+        return Array.from(local.own(net.forward()).data32F);
+      };
+      const same = (a, b) =>
+        a.length === b.length &&
+        a.every((x, i) => Number.isFinite(x) && Math.abs(x - b[i]) < 0.0006);
+      if (gpu) {
+        try {
+          const x = await gpu.features(blob.data32F);
+          const out = project(w, x);
+          if (!verified && !same(cpu(), out)) throw Error('Different ONNX graph');
+          verified = true;
+          return hidden ? x : out;
+        } catch {
+          close();
+          failed = true;
+        }
+      }
+      if (!hidden) return cpu();
+      net.setInput(blob);
+      const x = Array.from(local.own(net.forward('onnx_node!/8/Relu')).data32F);
+      if (x.length !== 64 || !same(cpu(), project(w, x)))
+        throw Error('This output layer is not compatible with SpeedBowled training.');
+      return x;
+    } finally {
+      local.free();
+    }
+  }
+  async function refine(ctx, c, width, height) {
+    if (disabled) return;
+    const side = Math.max(16, Math.round(4 * c.r)),
+      l = Math.round(c.x - side / 2),
+      t = Math.round(c.y - side / 2);
+    if (l < 0 || t < 0 || l + side > width || t + side > height) return;
+    const local = pool();
+    try {
+      const rgba = local.own(cv.matFromImageData(ctx.getImageData(l, t, side, side))),
+        rgb = local.own(new cv.Mat());
+      cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB);
+      const pred = await run(rgb);
+      const [dx, dy, r, logit] = pred;
+      if (
+        !pred.every(Number.isFinite) ||
+        Math.abs(dx) > 0.25 ||
+        Math.abs(dy) > 0.25 ||
+        r < 0.025 ||
+        r > 0.49 ||
+        r * side < c.r * 0.4 ||
+        r * side > c.r * 1.6
+      )
+        return;
+      const confidence = logit === undefined ? 1 : 1 / (1 + Math.exp(-logit));
+      if (confidence < 0.65) return;
+      // Bound changes and retain the measured CV circle in the estimate.
+      const mix = 0.45 * confidence;
+      return {
+        bonus: outputs === 4 ? 1.25 * confidence : 0,
+        circle: {
+          x: c.x + mix * (l + (0.5 + dx) * side - c.x),
+          y: c.y + mix * (t + (0.5 + dy) * side - c.y),
+          r: c.r + mix * (r * side - c.r),
+        },
+      };
+    } catch {
+      disabled = true;
+      close();
+    } finally {
+      local.free();
+    }
+  }
+  async function train() {
+    if (!w)
+      throw Error(
+        'To train, select the starter or an ONNX file exported by SpeedBowled’s trainer. This custom graph supports analysis only.',
+      );
+    const samples = [];
+    for (const row of job.examples) {
+      const image = await createImageBitmap(row.png);
+      const local = pool();
+      try {
+        const canvas = new OffscreenCanvas(64, 64),
+          ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, 64, 64);
+        const rgba = local.own(cv.matFromImageData(ctx.getImageData(0, 0, 64, 64))),
+          rgb = local.own(new cv.Mat());
+        cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB);
+        samples.push({ x: await run(rgb, true), y: row.y, split: row.split });
+        if (samples.length % 5 === 0)
+          postMessage({ kind: 'training', done: samples.length, total: job.examples.length });
+      } finally {
+        local.free();
+        image.close();
+      }
+    }
+    const result = fit(bytes, w, samples);
+    const check = p.own(cv.readNetFromONNX1(result.bytes));
+    predict(cv, check, p.own(cv.Mat.zeros(64, 64, cv.CV_8UC3)));
+    return { ...result, backend: gpu ? 'WebGPU' : 'CPU' };
+  }
+  return {
+    outputs,
+    refine,
+    train,
+    close,
+    get backend() {
+      return disabled ? 'CV only' : gpu ? 'WebGPU' : 'CPU';
+    },
+    get fallback() {
+      return failed;
+    },
+  };
 }
 function tracker(cv, scope) {
   const clean = cleanMask(cv, scope);
@@ -164,7 +282,8 @@ function tracker(cv, scope) {
     vx = 0,
     vy = 0,
     track = 0;
-  return (mask, motion, t) => {
+  return async (mask, motion, t, net, canvas) => {
+    const ranked = [];
     const p = pool();
     try {
       clean(mask);
@@ -223,12 +342,19 @@ function tracker(cv, scope) {
               4 * (1 - dist / limit) +
               2 * Math.max(0, 1 - Math.abs(Math.log(size)) / Math.log(2.8));
           }
-          if (score > highest) {
-            highest = score;
-            best = { x, y, r, track, t };
-          }
+          ranked.push({ score, circle: { x, y, r, track, t } });
+          ranked.sort((a, b) => b.score - a.score);
+          if (ranked.length > 3) ranked.pop();
         } finally {
           contour.delete();
+        }
+      }
+      for (const { score, circle } of ranked) {
+        if (best && (!net || net.outputs === 3 || score + 1.25 <= highest)) break;
+        const ml = net && (await net.refine(canvas.getContext('2d'), circle, mask.cols, mask.rows));
+        if (score + (ml?.bonus ?? 0) > highest) {
+          highest = score + (ml?.bonus ?? 0);
+          best = { ...circle, ...ml?.circle, assisted: !!ml };
         }
       }
       if (!best) {
@@ -362,11 +488,10 @@ async function analyze(cv, metrics, gpuMasks, job, net) {
         cpu.gray = prev;
         cpu.prev = gray;
       }
-      const c = next(mask, hasPrevious ? motion : null, t);
+      const c = await next(mask, hasPrevious ? motion : null, t, net, canvas);
       if (c) {
-        const ml = net && refine(cv, net, canvas.getContext('2d'), c, w, h);
-        if (ml) refined++;
-        points.push({ ...c, ...ml, frame: frames });
+        if (c.assisted) refined++;
+        points.push({ ...c, frame: frames });
       }
       if (++frames % 4 === 1) postMessage({ kind: 'progress', t, frames, gpu: !!gpu });
     }
@@ -374,6 +499,8 @@ async function analyze(cv, metrics, gpuMasks, job, net) {
       ...metrics.report(points, frames, w, h, cam),
       gpuFrames,
       gpuNote,
+      neuralBackend: net?.backend,
+      modelWarning: job.model && !net,
       decoded,
       refined,
       elapsed: (performance.now() - began) / 1000,
@@ -386,17 +513,15 @@ async function analyze(cv, metrics, gpuMasks, job, net) {
 }
 self.onmessage = async ({ data: job }) => {
   const p = pool();
+  let net;
   try {
     const [cv, metrics, { gpuMasks }] = await ready;
-    let net = null;
     if (job.model) {
       try {
-        net = p.own(cv.readNetFromONNX1(new Uint8Array(await job.model.arrayBuffer())));
-        predict(cv, net, p.own(cv.Mat.zeros(64, 64, cv.CV_8UC3)));
-      } catch {
-        throw Error(
-          'Model check failed. Choose a trusted SpeedBowled ONNX refiner with three outputs.',
-        );
+        net = await createNetwork(cv, job, p);
+      } catch (e) {
+        if (job.kind !== 'analyze')
+          throw Error('Model check failed. Use a trusted SpeedBowled ONNX file.');
       }
     }
     const result =
@@ -404,7 +529,9 @@ self.onmessage = async ({ data: job }) => {
         ? calibration(cv, job)
         : job.kind === 'check'
           ? true
-          : await analyze(cv, metrics, gpuMasks, job, net);
+          : job.kind === 'train'
+            ? await net.train()
+            : await analyze(cv, metrics, gpuMasks, job, net);
     postMessage({ kind: 'done', result });
   } catch (e) {
     postMessage({
@@ -413,6 +540,7 @@ self.onmessage = async ({ data: job }) => {
         e?.message || 'Could not decode or track the clip. Try a constant-frame-rate MP4 or WebM.',
     });
   } finally {
+    net?.close();
     p.free();
   }
 };

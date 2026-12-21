@@ -1,0 +1,53 @@
+[
+  {
+    "clip": "sharp",
+    "frames": 48,
+    "shared": 48,
+    "opencv": {
+      "tracked": 48,
+      "refined": 0,
+      "center_px": 0.18164359838077196,
+      "radius_px": 0.2594516277313234
+    },
+    "hybrid": {
+      "tracked": 48,
+      "refined": 45,
+      "center_px": 0.23273895281564938,
+      "radius_px": 0.13793423680459763
+    }
+  },
+  {
+    "clip": "shade",
+    "frames": 48,
+    "shared": 48,
+    "opencv": {
+      "tracked": 48,
+      "refined": 0,
+      "center_px": 0.5098667598567183,
+      "radius_px": 0.28923178395480975
+    },
+    "hybrid": {
+      "tracked": 48,
+      "refined": 45,
+      "center_px": 0.2000607316937325,
+      "radius_px": 0.22294146586773922
+    }
+  },
+  {
+    "clip": "blur",
+    "frames": 48,
+    "shared": 48,
+    "opencv": {
+      "tracked": 48,
+      "refined": 0,
+      "center_px": 0.8548719814320869,
+      "radius_px": 1.4015726347764337
+    },
+    "hybrid": {
+      "tracked": 48,
+      "refined": 41,
+      "center_px": 0.6950813256226013,
+      "radius_px": 1.0010967832581559
+    }
+  }
+]

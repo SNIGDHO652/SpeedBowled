@@ -50,3 +50,6 @@ app.*.map.json
 
 /out/
 *.onnx
+
+# Ship the generated baseline, keep user-trained exports private.
+!assets/starter.onnx
