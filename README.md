@@ -4,6 +4,9 @@ SpeedBowled is a cricket-ball analysis application that estimates bowling speed,
 
 The measurement pipeline uses camera calibration, HSV colour tracking, motion and shape checks, OpenCV tracking, pinhole 3-D reconstruction, finite differences, and optional ONNX model assistance.
 
+## Try It !
+https://speedbowled-downloads.onrender.com/
+
 ## Features
 
 ### Camera calibration
